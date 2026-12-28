@@ -1,21 +1,23 @@
 // Din evaluările motorului: șanse de câștig, felul fiecărei mutări, precizia. Fără interfață, se testează singur.
 import { Chess } from 'chess.js';
-import { alta, castigCaptura, cheie, eSacrificiu, joaca, randulCeluilalt, tactici } from './tabla.js';
+import { alta, cheie, eSacrificiu, joaca, randulCeluilalt, tactici } from './tabla.js';
 
 export const FELURI = {
-  genial:    { nume: 'Genială',     semn: '!!', culoare: '#26c2a3' },
-  critic:    { nume: 'Foarte bună', semn: '!',  culoare: '#749bbf' },
-  top:       { nume: 'Cea mai bună', semn: '★', culoare: '#81b64c' },
-  excelent:  { nume: 'Excelentă',   semn: '✓',  culoare: '#81b64c' },
-  bun:       { nume: 'Bună',        semn: '✓',  culoare: '#95b776' },
-  viclean:   { nume: 'Vicleană',    semn: '!?', culoare: '#b58be0' },
-  carte:     { nume: 'Din carte',   semn: '▤',  culoare: '#d5a47d' },
-  fortat:    { nume: 'Forțată',     semn: '→',  culoare: '#96af8b' },
-  imprecis:  { nume: 'Imprecizie',  semn: '?!', culoare: '#f7c631' },
-  gresit:    { nume: 'Greșeală',    semn: '?',  culoare: '#ffa459' },
-  ratat:     { nume: 'Ocazie ratată', semn: '✕', culoare: '#ff7769' },
-  gafa:      { nume: 'Gafă',        semn: '??', culoare: '#fa412d' },
+  genial:   { nume: 'Brilliant',  fraza: 'is brilliant!',      culoare: '#26c2a3' },
+  critic:   { nume: 'Great',      fraza: 'is a great move',    culoare: '#749bbf' },
+  viclean:  { nume: 'Tricky',     fraza: 'is a tricky move',   culoare: '#7b61f0' },
+  top:      { nume: 'Best',       fraza: 'is best',            culoare: '#81b64c' },
+  gresit:   { nume: 'Mistake',    fraza: 'is a mistake',       culoare: '#ffa459' },
+  ratat:    { nume: 'Miss',       fraza: 'is a miss',          culoare: '#ff7769' },
+  gafa:     { nume: 'Blunder',    fraza: 'is a blunder',       culoare: '#fa412d' },
+  excelent: { nume: 'Excellent',  fraza: 'is excellent',       culoare: '#81b64c' },
+  bun:      { nume: 'Good',       fraza: 'is good',            culoare: '#95b776' },
+  carte:    { nume: 'Book',       fraza: 'is a book move',     culoare: '#d5a47d' },
+  imprecis: { nume: 'Inaccuracy', fraza: 'is an inaccuracy',   culoare: '#f7c631' },
+  fortat:   { nume: 'Forced',     fraza: 'is forced',          culoare: '#96af8b' },
 };
+/** Primele șapte se văd mereu în rezumat, restul la cerere, ca pe chess.com. */
+export const PRINCIPALE = 7;
 export const RELE = ['imprecis', 'gresit', 'ratat', 'gafa'];
 
 /** PGN -> pozițiile partidei. Nodul 0 e poziția de start, nodul i e după mutarea i. */
@@ -51,15 +53,18 @@ export const sansaLui = (l, culoare, panta) => (culoare === 'w' ? sansa(l, panta
 
 // Ratingurile chess.com și Lichess nu sunt pe aceeași scară; trecerea asta e aproximativă.
 const peLichess = r => 0.8 * r + 550;
+// Sub ~1000 curba Lichess e prea blândă față de ce arată Game Review pe partide reale de 300-900.
+const PANTA_MINIMA = 0.0028;
 /**
  * Cât de repede devine un avantaj victorie, după rating: un începător câștigă mai rar din aceeași poziție.
  * Potrivit pe 25.737 de partide publice Lichess (unelte/calibreaza.mjs): 0.0019 la 1400, 0.0035 la 2200.
  */
-export const pantaLa = rating => (rating ? Math.max(0.0015, Math.min(0.0045, 0.0019 + (peLichess(rating) - 1400) * 2e-6)) : undefined);
+export const pantaLa = rating => (rating ? Math.max(PANTA_MINIMA, Math.min(0.0045, 0.0019 + (peLichess(rating) - 1400) * 2e-6)) : undefined);
 
 function pierdereSansa(L1, D, eu, rating) {
   const cat = panta => Math.max(0, sansaLui(L1, eu, panta) - sansaLui(D, eu, panta));
-  const decis = l => (l.mat !== undefined ? 1 : Math.abs(l.cp) >= 700);
+  const prag = L1.mat !== undefined || D.mat !== undefined ? 500 : 700;
+  const decis = l => l.mat !== undefined || Math.abs(l.cp) >= prag;
   const aceeasiParte = (sansa(L1) > 50) === (sansa(D) > 50);
   // o partidă deja hotărâtă rămâne hotărâtă la orice rating
   return decis(L1) && decis(D) && aceeasiParte ? Math.min(cat(), cat(pantaLa(rating))) : cat(pantaLa(rating));
@@ -82,8 +87,8 @@ export const matPentru = (l, culoare) => l.mat !== undefined && l.mat !== 0 && (
 export function scrieScor(l) {
   if (!l) return '';
   if (l.mat !== undefined) return l.mat === 0 ? (l.castiga === 'w' ? '1-0' : '0-1') : (l.mat < 0 ? '-' : '') + 'M' + Math.abs(l.mat);
-  if (Math.abs(l.cp) < 5) return '0.0';
-  return (l.cp >= 0 ? '+' : '-') + (Math.abs(l.cp) / 100).toFixed(Math.abs(l.cp) >= 1000 ? 0 : 1);
+  if (Math.abs(l.cp) < 1) return '0.00';
+  return (l.cp >= 0 ? '+' : '-') + (Math.abs(l.cp) / 100).toFixed(2);
 }
 
 /**
@@ -106,11 +111,14 @@ export function clasifica(a, b, { inCarte = false, pierdereAdversar = 0, rating 
   if (pierdere < 2 && dupa >= 45 && altfel < 97 && eSacrificiu(m, b.fen, { ingaduitor: incepator })) return gata('genial');
   if (eTop) {
     const reia = m.captured && a.m?.captured && a.m.to === m.to;
-    const pleasca = m.captured && castigCaptura(a.fen, m) >= 3;
-    if (L2 && legale > 2 && inainte - alDoilea >= pragCritic && inainte >= 40 && !reia && !pleasca) return gata('critic');
+    if (L2 && legale > 2 && inainte - alDoilea >= pragCritic && inainte >= 40 && !reia) return gata('critic');
     return gata('top');
   }
-  if (matPentru(L1, eu) && Math.abs(L1.mat) <= 3 && !matPentru(b.ev.linii[0], eu) && pierdere < 10) return gata('ratat');
+  const D = b.ev.linii[0], el = alta(eu);
+  // ca la chess.com: matul în 1 nejucat e ocazie ratată chiar dacă partida rămâne câștigată
+  if (matPentru(L1, eu) && (Math.abs(L1.mat) === 1 || (Math.abs(L1.mat) <= 3 && !matPentru(D, eu) && pierdere < 10))) return gata('ratat');
+  // cine lasă mat în 1 a greșit și când era deja pierdut
+  if (pierdere < 10 && matPentru(D, el) && Math.abs(D.mat) === 1 && !matPentru(L1, el)) return gata('gresit');
   if (pierdere >= 10 && pierdereAdversar >= 10 && dupa >= 45) return gata('ratat');
   if (pierdere >= 2 && pierdere < 10 && eViclean(a, b)) return gata('viclean');
   return gata(pierdere < 2 ? 'excelent' : pierdere < 5 ? 'bun' : pierdere < 10 ? 'imprecis' : pierdere < 20 ? 'gresit' : 'gafa');
@@ -135,35 +143,23 @@ export const precizieMutare = pierdere => Math.max(0, Math.min(100, 103.1668 * M
 // precizia nu ține de rating, ca să se poată compara între partide
 const pierdereFixa = n => (n.r.eTop ? 0 : Math.max(0, n.r.inainte - n.r.dupa));
 const medie = v => v.reduce((a, b) => a + b, 0) / v.length;
-const abatere = v => { const m = medie(v); return Math.sqrt(medie(v.map(x => (x - m) ** 2))); };
 
-/** Precizia pe partidă, după metoda publică Lichess: mutările din momentele agitate cântăresc mai mult. */
-export function precizie(noduri, culoare) {
-  const s = noduri.map(n => sansa(n.ev.linii[0]));
-  const f = Math.max(2, Math.min(8, Math.floor(s.length / 10)));
-  const p = [], g = [];
-  for (let i = 1; i < noduri.length; i++) {
-    if (noduri[i].m.color !== culoare) continue;
-    const st = Math.max(0, Math.min(i - f + 1, s.length - f));
-    p.push(precizieMutare(pierdereFixa(noduri[i])));
-    g.push(Math.max(0.5, Math.min(12, abatere(s.slice(st, st + f)))));
-  }
-  if (!p.length) return null;
-  const ponderata = p.reduce((a, x, i) => a + x * g[i], 0) / g.reduce((a, b) => a + b, 0);
-  const armonica = p.length / p.reduce((a, x) => a + 1 / Math.max(1, x), 0);
-  return (ponderata + armonica) / 2;
-}
+/**
+ * Precizia pe partidă. Media pe mutări, adusă la scara CAPS2 a chess.com, a cărei formulă nu e publică:
+ * potrivită pe 11 partide de 300-900 cu precizia lor cunoscută (abatere medie 4,4 puncte).
+ */
+export const precizieDin = pierderi => (pierderi.length ? Math.max(5, Math.min(100, 2.22 * medie(pierderi.map(precizieMutare)) - 120.6)) : null);
+export const precizie = (noduri, culoare) => precizieDin(noduri.filter(n => n.m?.color === culoare).map(pierdereFixa));
 
-/** Deschidere / mijloc / final, după piesele rămase. */
-export function faze(noduri) {
-  let mijloc = noduri.length, final = noduri.length;
-  noduri.forEach((n, i) => {
-    const piese = n.fen.split(' ')[0].replace(/[^nbrqNBRQ]/g, '').length;
-    if (i > 0 && mijloc === noduri.length && (piese <= 10 || i >= 24)) mijloc = i;
-    if (final === noduri.length && piese <= 6) final = i;
-  });
-  return { mijloc: Math.min(mijloc, final), final };
-}
+/** Unde se termină deschiderea: după 12 mutări sau când au plecat destule piese. */
+const sfarsitDeschidere = noduri => {
+  const i = noduri.findIndex((n, k) => k >= 24 || n.fen.split(' ')[0].replace(/[^nbrqNBRQ]/g, '').length <= 10);
+  return i < 0 ? noduri.length : i;
+};
+/** Poziție tactică: a doua mutare e mult mai slabă, deci trebuia calculat. */
+const eTactica = a => { const [x, y] = a.ev.linii; return !!y && Math.abs(sansa(x) - sansa(y)) >= 8; };
+const NOTE = [[90, 'top'], [78, 'excelent'], [62, 'bun'], [45, 'imprecis'], [30, 'gresit'], [0, 'gafa']];
+const nota = p => (p === null ? null : NOTE.find(([x]) => p >= x)[1]);
 
 /**
  * La ce nivel s-a jucat partida: ratingul, mutat după cât e precizia peste sau sub cea obișnuită la el.
@@ -176,15 +172,15 @@ export function nivel(prec, rating, mutari) {
 }
 
 export function rezumat(noduri, ratinguri = {}) {
-  const f = faze(noduri), r = {};
+  const desc = sfarsitDeschidere(noduri), r = {};
   for (const c of ['w', 'b']) {
     const ale = noduri.map((n, i) => [n, i]).filter(([n]) => n.m?.color === c);
-    const pe = (a, b) => { const x = ale.filter(([, i]) => i >= a && i < b).map(([n]) => precizieMutare(pierdereFixa(n))); return x.length ? medie(x) : null; };
+    const pe = f => nota(precizieDin(ale.filter(([, i]) => f(i)).map(([n]) => pierdereFixa(n))));
     const prec = precizie(noduri, c);
     r[c] = {
       precizie: prec, nivel: nivel(prec, ratinguri[c], ale.length),
       numar: Object.fromEntries(Object.keys(FELURI).map(k => [k, ale.filter(([n]) => n.r.fel === k).length])),
-      faze: [pe(1, f.mijloc), pe(f.mijloc, f.final), pe(f.final, 1e9)],
+      parti: { Opening: pe(i => i < desc), Tactics: pe(i => i >= desc && eTactica(noduri[i - 1])), Strategy: pe(i => i >= desc && !eTactica(noduri[i - 1])) },
     };
   }
   return r;

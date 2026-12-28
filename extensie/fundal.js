@@ -32,7 +32,7 @@ async function verifica() {
     if (g.end_time > Math.max(vazut, anuntat)) {
       await chrome.storage.local.set({ anuntat: g.end_time });
       const el = g.white.username.toLowerCase() === u.toLowerCase() ? g.black : g.white;
-      chrome.notifications.create(g.url.split('/').pop(), { type: 'basic', iconUrl: chrome.runtime.getURL('128.png'), title: `Partida cu ${el.username} s-a terminat`, message: 'Apasă ca să vezi ce ai jucat bine și unde ai greșit.' });
+      chrome.notifications.create(g.url.split('/').pop(), { type: 'basic', iconUrl: chrome.runtime.getURL('128.png'), title: `Your game against ${el.username} is ready`, message: 'Click to review your moves.' });
     }
   } catch { /* fără net: se încearcă la următoarea alarmă */ }
 }

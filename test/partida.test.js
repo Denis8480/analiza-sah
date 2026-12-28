@@ -14,10 +14,10 @@ test('Partida de la Operă', { timeout: 60000 }, async () => {
     assert.equal(noduri[19].r.fel, 'genial', '10.Nxb5');
     assert.equal(noduri[31].r.fel, 'genial', '16.Qb8+');
     assert.equal(noduri[32].r.fel, 'fortat');
-    assert.match(explica(noduri, 33, 'w').text.join(' '), /Dai mat/);
+    assert.match(explica(noduri, 33).text.join(' '), /checkmate/);
     assert.ok(['gresit', 'gafa'].includes(noduri[18].r.fel), '9...b5');
     const r = rezumat(noduri);
     assert.ok(r.w.precizie > 90 && r.b.precizie < r.w.precizie);
-    for (let i = 1; i < noduri.length; i++) assert.ok(explica(noduri, i, 'w').text.length, `explicație la mutarea ${i}`);
+    for (let i = 1; i < noduri.length; i++) assert.ok(explica(noduri, i).text.length, `explicație la mutarea ${i}`);
   } finally { motor.inchide(); }
 });

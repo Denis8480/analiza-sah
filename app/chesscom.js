@@ -3,10 +3,10 @@ const BAZA = 'https://api.chess.com/pub/player/';
 
 async function json(url) {
   let r;
-  try { r = await fetch(url); } catch { throw new Error('Nu am net sau chess.com nu răspunde.'); }
-  if (r.status === 404) throw new Error('Nu găsesc utilizatorul ăsta pe chess.com.');
-  if (r.status === 429) throw new Error('Chess.com cere o pauză. Încearcă din nou într-un minut.');
-  if (!r.ok) throw new Error(`Chess.com a răspuns cu eroarea ${r.status}.`);
+  try { r = await fetch(url); } catch { throw new Error('Could not reach chess.com. Check your connection.'); }
+  if (r.status === 404) throw new Error('There is no chess.com player with that username.');
+  if (r.status === 429) throw new Error('Chess.com asked for a pause. Try again in a minute.');
+  if (!r.ok) throw new Error(`Chess.com answered with error ${r.status}.`);
   return r.json();
 }
 export const idDin = url => url.split('/').pop();

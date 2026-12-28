@@ -30,10 +30,10 @@ class Stockfish {
                     // trimitem la grămadă cât timp motorul mai are de spus; puntea spre pagină e scumpă
                     if (!r.ready() || b.length() > 8000) { iese.accept(b.toString()); b.setLength(0); }
                 }
-                if (!oprit) cade.accept("Motorul s-a oprit.");
+                if (!oprit) cade.accept("The engine stopped.");
             } catch (IOException e) {
                 pornit.countDown();
-                if (!oprit) cade.accept("Motorul nu pornește: " + e.getMessage());
+                if (!oprit) cade.accept("The engine did not start: " + e.getMessage());
             }
         }, "stockfish").start();
     }

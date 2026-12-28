@@ -30,7 +30,7 @@ test('ratingul schimbă judecata', () => {
   assert.equal(pas(START, 'a2a3', L, l(-280), { rating: 400 }), 'gresit');
   // partida câștigată oricum: ratatul unui mat lung nu devine gafă la începători
   assert.equal(pas(START, 'a2a3', [{ mat: 9, pv: ['e2e4'] }, l(900, 'd2d4')], l(1200), { rating: 400 }), 'excelent');
-  assert.ok(pantaLa(500) < pantaLa(1500) && pantaLa(1500) < pantaLa(2500));
+  assert.ok(pantaLa(500) < pantaLa(2000) && pantaLa(2000) < pantaLa(2500));
 });
 test('nivelul partidei stă în jurul ratingului', () => {
   assert.ok(Math.abs(nivel(75, 1300, 30) - 1300) <= 150);
@@ -72,7 +72,7 @@ test('liniile UCI ies din partea albului, fără limite provizorii', () => {
   assert.equal(citesteInfo('info depth 5 multipv 1 score mate -2 nodes 1 pv e7e5', true).linie.mat, 2);
 });
 test('scoruri scrise și linkuri', () => {
-  assert.deepEqual([{ cp: 123 }, { cp: -7 }, { cp: 2 }, { mat: -4 }].map(scrieScor), ['+1.2', '-0.1', '0.0', '-M4']);
+  assert.deepEqual([{ cp: 123 }, { cp: -7 }, { cp: 2 }, { mat: -4 }].map(scrieScor), ['+1.23', '-0.07', '+0.02', '-M4']);
   assert.equal(idDinText('Uite https://www.chess.com/game/live/123456?x=1'), '123456');
   assert.equal(idDinText('https://www.chess.com/play/online'), undefined);
 });

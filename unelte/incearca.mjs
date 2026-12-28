@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { Motor, PUTERI } from '../app/motor.js';
-import { FELURI, citestePgn, claseaza, evalFinal, rezumat, scrieScor } from '../app/analiza.js';
+import { citestePgn, claseaza, evalFinal, rezumat, scrieScor } from '../app/analiza.js';
 import { explica } from '../app/explica.js';
 
 export function motorNode(varianta = 'lite-single') {
@@ -26,8 +26,8 @@ if (process.argv[1].endsWith('incearca.mjs')) {
   await analizeaza(motor, noduri, process.argv[4] || 'normal', ratinguri);
   console.log(`${noduri.length - 1} mutări în ${(Date.now() - t) / 1000}s`);
   noduri.slice(1).forEach((n, k) => {
-    const x = explica(noduri, k + 1, process.argv[3] || null);
-    console.log(`${Math.floor(k / 2) + 1}${k % 2 ? '...' : '.'} ${x.titlu} [${scrieScor(n.ev.linii[0])}] ${FELURI[n.r.fel].semn} ${x.text.join(' ')}`);
+    const x = explica(noduri, k + 1);
+    console.log(`${Math.floor(k / 2) + 1}${k % 2 ? '...' : '.'} ${x.titlu} [${scrieScor(n.ev.linii[0])}] ${x.text.join(' ')}`);
   });
   console.log(JSON.stringify(rezumat(noduri, ratinguri), null, 1));
   motor.inchide();

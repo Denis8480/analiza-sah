@@ -29,6 +29,9 @@ jobs:
       - run: npm ci && npm run build
       - name: Extensia
         run: cd dist && mv extensie analiza-sah-extensie && zip -qr ../analiza-sah-extensie.zip analiza-sah-extensie
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main'
+        with: { path: dist/web }
       - name: Stockfish pentru Android
         run: ./unelte/stockfish-android.sh
       - name: APK semnat
@@ -44,6 +47,15 @@ jobs:
           "$B/apksigner" verify --print-certs analiza-sah.apk; "$B/aapt2" dump badging analiza-sah.apk | grep -E "^package|uses-permission|native-code"
       - uses: actions/upload-artifact@v4
         with: { name: pachete, path: "analiza-sah*.*", retention-days: 14 }
+  pagina: # varianta pentru iPhone
+    if: github.ref == 'refs/heads/main'
+    needs: [teste, pachete]
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
   publica:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: [teste, pachete]
@@ -54,5 +66,5 @@ jobs:
         with: { name: pachete }
       - env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          gh release create "$GITHUB_REF_NAME" analiza-sah.apk analiza-sah-extensie.zip -R "$GITHUB_REPOSITORY" --title "Analiza Șah $GITHUB_REF_NAME" \
-            --notes "**Telefon:** descarcă \`analiza-sah.apk\`. **Laptop:** descarcă \`analiza-sah-extensie.zip\`; pașii sunt în README. Conține [Stockfish 19](https://github.com/official-stockfish/Stockfish/tree/sf_19) (GPL-3.0), nemodificat."
+          gh release create "$GITHUB_REF_NAME" analiza-sah.apk analiza-sah-extensie.zip -R "$GITHUB_REPOSITORY" --title "Chess Review $GITHUB_REF_NAME" \
+            --notes "**iPhone:** open https://denis8480.github.io/analiza-sah/ in Safari and add it to the Home Screen. **Android:** \`analiza-sah.apk\`. **Laptop:** \`analiza-sah-extensie.zip\`, steps in the README. Contains unmodified [Stockfish 19](https://github.com/official-stockfish/Stockfish/tree/sf_19) (GPL-3.0)."

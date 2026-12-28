@@ -1,15 +1,14 @@
 // Vorbește UCI cu Stockfish, oriunde ar rula: worker WASM (laptop) sau binarul nativ din APK.
 
 /** Extensia: motorul complet pe mai multe fire. Fără izolare (SharedArrayBuffer) rămâne varianta mică. */
-export function prinWorker(baza = 'motor/') {
-  const complet = globalThis.crossOriginIsolated;
+export function prinWorker(complet = globalThis.crossOriginIsolated, baza = 'motor/') {
   const w = new Worker(baza + (complet ? 'stockfish-19.js' : 'stockfish-19-lite-single.js'));
   const t = {
     nume: complet ? 'Stockfish 19' : 'Stockfish 19 Lite', fire: complet ? Math.max(1, Math.min(8, navigator.hardwareConcurrency - 2)) : 1, hash: complet ? 128 : 32,
     trimite: l => w.postMessage(l), inchide: () => w.terminate(),
   };
   w.onmessage = e => t.peLinie?.(String(e.data));
-  w.onerror = e => t.peEroare?.(e.message || 'Motorul nu a pornit.');
+  w.onerror = e => t.peEroare?.(e.message || 'The engine did not start.');
   return t;
 }
 
@@ -88,7 +87,7 @@ export function citesteInfo(l, negru) {
 }
 
 export const PUTERI = {
-  rapid:  { nume: 'Rapid',  adancime: 14, timp: 500 },
-  normal: { nume: 'Normal', adancime: 18, timp: 1500 },
-  maxim:  { nume: 'Maxim',  adancime: 24, timp: 6000 },
+  rapid:  { nume: 'Fast',  adancime: 14, timp: 500 },
+  normal: { nume: 'Standard', adancime: 18, timp: 1500 },
+  maxim:  { nume: 'Maximum',  adancime: 24, timp: 6000 },
 };
