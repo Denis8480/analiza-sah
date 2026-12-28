@@ -132,6 +132,7 @@ export function explica(noduri, i, eu = null) {
   if (!RELE.includes(r.fel)) {
     if (r.fel === 'carte') text.push(`Mutare cunoscută din teorie${b.deschidere ? ` (${b.deschidere.slice(4)})` : ''}.`);
     if (r.fel === 'fortat') text.push('Era singura mutare legală.');
+    if (r.fel === 'viclean') text.push(`${v('Îi pui', 'Îți pune')} o problemă ${alMeu ? 'adversarului' : 'grea'}: singurul răspuns bun este ${san(b.fen, D.pv[0])}.`);
     if (r.fel === 'genial') text.push(v('Sacrifici', 'Sacrifică') + ' material și motorul confirmă că merge.');
     const x = bune(r.fel === 'carte' ? 1 : 2);
     if (x) text.push(x);
@@ -139,7 +140,7 @@ export function explica(noduri, i, eu = null) {
     if (r.fel === 'critic' && L2) text.push(`Era singura mutare bună: a doua variantă, ${san(a.fen, L2.pv[0])}, ducea la ${stare(L2, cul)} (${scrieScor(L2)}).`);
     if (r.fel === 'genial' && D.pv.length) text.push(`Ideea: ${linie(b.fen, D.pv, 5)}.`);
     if (!x && !['carte', 'fortat'].includes(r.fel) && !b.ev.final && !matPentru(D, cul)) text.push(`Nu schimbă mare lucru: ${stare(D, cul)} (${scrieScor(D)}).`);
-    if (['excelent', 'bun'].includes(r.fel) && sanTop) {
+    if (['excelent', 'bun', 'viclean'].includes(r.fel) && sanTop) {
       const y = motive(a.fen, top, optiuni)[0];
       text.push(`Puțin mai precis era ${sanTop}${y && !x.toLowerCase().includes(y) ? `: ${y}` : ''}.`);
     }

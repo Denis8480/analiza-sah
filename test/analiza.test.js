@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { citestePgn, clasifica, evalFinal, nod, precizieMutare, sansa, scrieScor } from '../app/analiza.js';
+import { citestePgn, clasifica, evalFinal, nivel, nod, pantaLa, precizieMutare, sansa, scrieScor } from '../app/analiza.js';
 import { citesteInfo } from '../app/motor.js';
 import { joaca } from '../app/tabla.js';
 import { idDinText } from '../app/chesscom.js';
@@ -23,6 +23,26 @@ test('pragurile publicate de chess.com', () => {
   assert.equal(pas(START, 'a2a3', L, l(-80)), 'imprecis');
   assert.equal(pas(START, 'a2a3', L, l(-150)), 'gresit');
   assert.equal(pas(START, 'a2a3', L, l(-400)), 'gafa');
+});
+test('ratingul schimbă judecata', () => {
+  const L = [l(0, 'e2e4'), l(0, 'd2d4')];
+  assert.equal(pas(START, 'a2a3', L, l(-280), { rating: 2400 }), 'gafa');
+  assert.equal(pas(START, 'a2a3', L, l(-280), { rating: 400 }), 'gresit');
+  // partida câștigată oricum: ratatul unui mat lung nu devine gafă la începători
+  assert.equal(pas(START, 'a2a3', [{ mat: 9, pv: ['e2e4'] }, l(900, 'd2d4')], l(1200), { rating: 400 }), 'excelent');
+  assert.ok(pantaLa(500) < pantaLa(1500) && pantaLa(1500) < pantaLa(2500));
+});
+test('nivelul partidei stă în jurul ratingului', () => {
+  assert.ok(Math.abs(nivel(75, 1300, 30) - 1300) <= 150);
+  assert.ok(nivel(95, 1300, 30) > nivel(60, 1300, 30));
+  assert.equal(nivel(95, 1300, 4), null);
+  assert.equal(nivel(95, undefined, 30), null);
+});
+test('vicleană: amenință mat și are un singur răspuns bun', () => {
+  const fen = 'r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/8/PPPP1PPP/RNBQK1NR w KQkq - 2 3';
+  const joc = linii => clasifica({ fen, ev: { linii: [l(30, 'g1f3'), l(20, 'b1c3')] } }, { ...nod(joaca(fen, 'd1h5').m), ev: { linii } }).fel;
+  assert.equal(joc([l(-10, 'g7g6'), { mat: 1, pv: ['g8f6'] }]), 'viclean');
+  assert.equal(joc([l(-10, 'g7g6'), l(0, 'd8e7')]), 'bun');
 });
 test('singura mutare bună și ocazia ratată', () => {
   assert.equal(pas(START, 'e2e4', [l(50, 'e2e4'), l(-200, 'd2d4')], l(50)), 'critic');

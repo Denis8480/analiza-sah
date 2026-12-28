@@ -56,11 +56,11 @@ export function capturi(fen) {
 }
 
 /** Lasă mutarea o piesă pe care adversarul o poate lua fără ca noi să ne luăm materialul înapoi? */
-export function eSacrificiu(m, fenDupa) {
+export function eSacrificiu(m, fenDupa, { ingaduitor = false } = {}) {
   const luat = m.captured ? VAL[m.captured] : 0;
   return capturi(fenDupa).some(x => {
     // o piesă dată doar pe pioni e sacrificiu și când diferența e de un punct
-    const pePioni = luat <= 1 && VAL[x.victima] - x.castig <= 1, prag = pePioni ? 1 : 2;
+    const pePioni = luat <= 1 && VAL[x.victima] - x.castig <= 1, prag = pePioni || ingaduitor ? 1 : 2;
     if (x.victima === 'p' || x.castig - luat < prag) return false;
     // reluarea de pe același câmp e deja în x.castig
     const inapoi = capturi(joaca(fenDupa, x.from + x.to + (x.piesa === 'p' && /[18]$/.test(x.to) ? 'q' : '')).fen).find(y => y.to !== x.to)?.castig || 0;

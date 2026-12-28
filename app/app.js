@@ -177,6 +177,7 @@ async function paginaJoc(id) {
   const cartea = await carte, { noduri } = citestePgn(g.pgn);
   if (oprire.signal.aborted) return;
 
+  const ratinguri = { w: +g.alb.rating || undefined, b: +g.negru.rating || undefined };
   const eu = culoareaMea(g), putere = setari.get('putere', 'normal');
   // i: poziția arătată; ramura: mutările încercate de utilizator, pornind din noduri[ramura.baza]
   const S = { i: 0, intors: eu === 'b', gata: false, ramura: null, exersez: false, mesaj: '', eroare: '' };
@@ -244,9 +245,9 @@ async function paginaJoc(id) {
       if (!n.r.eTop && L[S.i - 1].ev.linii[0].pv.length > 1) butoane += '<button data-b="varianta">Arată varianta bună</button>';
       if (!S.ramura && S.gata && n.m.color === (eu || n.m.color) && RELE.includes(n.r.fel)) butoane = '<button class="verde" data-b="exerseaza">Încearcă din nou</button>' + butoane;
     } else if (S.gata && S.i === 0) {
-      const R = rezumat(noduri), c = eu || 'w', q = RELE.reduce((s, k) => s + R[c].numar[k], 0);
+      const R = rezumat(noduri, ratinguri), c = eu || 'w', q = RELE.reduce((s, k) => s + R[c].numar[k], 0);
       titlu = eu ? 'Partida ta, pe scurt' : 'Partida pe scurt';
-      text = [`${eu ? 'Ai' : 'Albul a'} jucat cu precizie ${R[c].precizie?.toFixed(1) ?? '-'}. ${q ? `Sunt ${q} ${q === 1 ? 'mutare' : 'mutări'} de îndreptat.` : 'Nicio greșeală.'}`, noduri.at(-1).deschidere ? `Deschiderea: ${noduri.at(-1).deschidere}.` : ''];
+      text = [`${eu ? 'Ai' : 'Albul a'} jucat cu precizie ${R[c].precizie?.toFixed(1) ?? '-'}. ${q ? `Sunt ${q} ${q === 1 ? 'mutare' : 'mutări'} de îndreptat.` : 'Nicio greșeală.'}`, R[c].nivel ? `Nivelul partidei: cam ${R[c].nivel}${ratinguri[c] ? `, la un rating de ${ratinguri[c]}` : ''}.` : '', noduri.at(-1).deschidere ? `Deschiderea: ${noduri.at(-1).deschidere}.` : ''];
       butoane = '<button class="verde" data-b="incepe">Începe revizuirea</button>';
     } else { titlu = S.gata ? 'Poziția de start' : 'Analizez partida'; text = S.gata ? [] : [facute ? `Mutarea ${Math.min(facute, noduri.length - 1)} din ${noduri.length - 1}. Poți răsfoi între timp.` : 'Pornesc motorul…']; }
     if (S.ramura) butoane += '<button data-b="partida">Înapoi la partidă</button>';
@@ -269,10 +270,11 @@ async function paginaJoc(id) {
 
   function sumar() {
     if (!S.gata) return;
-    const R = rezumat(noduri), el = $('.sumar'), rand = (t, f, m = '') => `<tr><td>${t}</td><td>${f(R.w)}</td><td>${m}</td><td>${f(R.b)}</td></tr>`;
+    const R = rezumat(noduri, ratinguri), el = $('.sumar'), rand = (t, f, m = '') => `<tr><td>${t}</td><td>${f(R.w)}</td><td>${m}</td><td>${f(R.b)}</td></tr>`;
     const nr = x => (x === null ? '-' : x.toFixed(1));
     el.innerHTML = `<table class="rezumat"><tr><th></th><th class="nume">${esc(g.alb.nume)}</th><th></th><th class="nume">${esc(g.negru.nume)}</th></tr>
       ${rand('Precizie', x => `<span class="mare">${nr(x.precizie)}</span>`)}
+      ${R.w.nivel || R.b.nivel ? rand('Nivel estimat', x => x.nivel ?? '-') : ''}
       ${Object.entries(FELURI).map(([k, f]) => rand(f.nume, x => `<span style="color:${f.culoare}">${x.numar[k]}</span>`, semn(k))).join('')}
       ${['Deschidere', 'Mijlocul jocului', 'Final'].map((t, k) => rand(t, x => nr(x.faze[k]))).join('')}</table>`;
     const p = JSON.parse(setari.get('precizii', '{}'));
@@ -328,7 +330,7 @@ async function paginaJoc(id) {
     try {
       a.ev ??= await evalueaza(L, i - 1); b.ev ??= await evalueaza(L, i);
     } catch (e) { if (!oprire.signal.aborted) { S.eroare = e.message; arata(); } return; }
-    b.r = clasifica(a, b, { pierdereAdversar: a.r?.pierdere || 0 });
+    b.r = clasifica(a, b, { rating: ratinguri[b.m.color], pierdereAdversar: a.r?.pierdere || 0 });
     if (S.ramura !== ramura || S.i !== i) return;
     if (exercitiu && b.r.pierdere >= 5) {
       S.ramura = null; S.i = i - 1; S.exersez = true;
@@ -355,7 +357,7 @@ async function paginaJoc(id) {
         for (let i = 0; i < noduri.length; i++) {
           noduri[i].ev ??= await evalueaza(noduri, i);
           if (oprire.signal.aborted) return;
-          claseaza(noduri.slice(0, i + 1), cartea);
+          claseaza(noduri.slice(0, i + 1), cartea, ratinguri);
           if (i) { const b = $(`.mutari [data-i="${i}"]`); b.innerHTML = semn(noduri[i].r.fel) + esc(noduri[i].m.san); }
           grafic();
           if (S.i === i && !S.ramura) arata(); else { antrenor(); marcheaza(); }
@@ -366,7 +368,7 @@ async function paginaJoc(id) {
         motor = null; S.eroare = e.message; antrenor(); return;
       } finally { globalThis.Nativ?.treaz(false); }
     }
-    claseaza(noduri, cartea);
+    claseaza(noduri, cartea, ratinguri);
     S.gata = true; mutari(); grafic(); sumar(); arata();
   }
 

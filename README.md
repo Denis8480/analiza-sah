@@ -8,10 +8,11 @@ Revizuirea partidelor de pe chess.com, făcută pe dispozitivul tău cu **Stockf
 
 ## Ce face
 - **Îți găsește partidele singură**, după utilizator. Extensia te anunță când s-a terminat una nouă.
-- **Calificativ la fiecare mutare**: genială, foarte bună, cea mai bună, excelentă, bună, din carte, forțată, imprecizie, greșeală, ocazie ratată, gafă.
+- **Calificativ la fiecare mutare**: genială, foarte bună, cea mai bună, excelentă, bună, vicleană, din carte, forțată, imprecizie, greșeală, ocazie ratată, gafă.
 - **Spune de ce**: ce piesă ai lăsat neapărată, ce furculiță ai permis, ce mat ai ratat, ce era mai bine și care e ideea.
 - **Încearcă din nou**: la o greșeală cauți tu mutarea bună, iar motorul o verifică.
 - **Încerci orice variantă** direct pe tablă, din orice poziție.
+- **Ține cont de rating**, ca chess.com, și estimează la ce nivel ai jucat partida.
 - Precizie, grafic, rezumat pe faze, deschiderea (peste 3300 de deschideri cu nume).
 
 ## Instalare
@@ -42,7 +43,7 @@ Doar citirea partidelor din [arhiva publică chess.com](https://www.chess.com/ne
 | `extensie/` | manifestul și serviciul care anunță partidele noi |
 | `android/` | WebView cu fișierele din APK și Stockfish ca proces nativ |
 
-O mutare se judecă după șansa de câștig pierdută, cu [pragurile publicate de chess.com](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc): 2, 5, 10 și 20 de procente. Conversia din evaluare în șansă și precizia folosesc [formulele publice Lichess](https://lichess.org/page/accuracy). Regulile pentru „genială” și „foarte bună” sunt ale acestui proiect, deci unele calificative și preciziile pot diferi puțin de cele de pe chess.com.
+O mutare se judecă după șansa de câștig pierdută, cu [pragurile publicate de chess.com](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc): 2, 5, 10 și 20 de procente. Șansa depinde de rating: curba e potrivită pe 25.737 de partide din [baza publică Lichess](https://database.lichess.org) (`unelte/calibreaza.mjs`), iar trecerea la scara chess.com e aproximativă. Precizia folosește [formula publică Lichess](https://lichess.org/page/accuracy). Chess.com nu publică formulele exacte: regulile pentru „genială”, „foarte bună” și „vicleană” și nivelul estimat sunt ale acestui proiect, deci unele calificative și preciziile pot diferi puțin de cele de pe chess.com.
 
 ## Dezvoltare
 Trebuie Node 24.
