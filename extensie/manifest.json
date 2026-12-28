@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Analiza Șah",
+  "version": "1.0.0",
+  "description": "Îți analizează local, cu Stockfish 19, partidele terminate de pe chess.com.",
+  "minimum_chrome_version": "116",
+  "icons": { "16": "16.png", "48": "48.png", "128": "128.png" },
+  "action": { "default_title": "Analiza Șah" },
+  "background": { "service_worker": "fundal.js" },
+  "permissions": ["activeTab", "alarms", "notifications", "storage"],
+  "host_permissions": ["https://api.chess.com/pub/*"],
+  "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
+  "cross_origin_embedder_policy": { "value": "require-corp" },
+  "cross_origin_opener_policy": { "value": "same-origin" }
+}

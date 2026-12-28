@@ -1,0 +1,13 @@
+node_modules/
+dist/
+.DS_Store
+.playwright-mcp/
+.env*
+*.p12
+*.jks
+*.apk
+android/.gradle/
+android/**/build/
+android/local.properties
+android/app/src/main/assets/
+android/app/src/main/jniLibs/

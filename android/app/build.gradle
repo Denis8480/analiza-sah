@@ -1,0 +1,21 @@
+plugins { id 'com.android.application' }
+android {
+    namespace 'ro.denis.analizasah'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'ro.denis.analizasah'
+        minSdk 26
+        targetSdk 34 // la 35 Android întinde pagina sub barele de sus și de jos
+        versionCode Integer.parseInt(System.getenv('NR') ?: '1')
+        versionName "1.${versionCode}"
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    // Stockfish e un program, nu o bibliotecă: trebuie dezarhivat la instalare ca să poată fi pornit
+    packagingOptions { jniLibs { useLegacyPackaging true; keepDebugSymbols += '**/libstockfish.so' } }
+    signingConfigs { release {
+        storeFile file(System.getenv('CHEIE') ?: 'lipsa.p12'); storeType 'PKCS12'
+        storePassword System.getenv('CHEIE_PAROLA'); keyAlias 'sah'; keyPassword System.getenv('CHEIE_PAROLA')
+    } }
+    buildTypes { release { signingConfig signingConfigs.release; minifyEnabled false } }
+}
