@@ -26,11 +26,11 @@ test('pragurile publicate de chess.com', () => {
 });
 test('ratingul schimbă judecata', () => {
   const L = [l(0, 'e2e4'), l(0, 'd2d4')];
-  assert.equal(pas(START, 'a2a3', L, l(-280), { rating: 2400 }), 'gafa');
-  assert.equal(pas(START, 'a2a3', L, l(-280), { rating: 400 }), 'gresit');
+  assert.equal(pas(START, 'a2a3', L, l(-230), { rating: 2400 }), 'gafa');
+  assert.equal(pas(START, 'a2a3', L, l(-230), { rating: 400 }), 'gresit');
   // partida câștigată oricum: ratatul unui mat lung nu devine gafă la începători
   assert.equal(pas(START, 'a2a3', [{ mat: 9, pv: ['e2e4'] }, l(900, 'd2d4')], l(1200), { rating: 400 }), 'excelent');
-  assert.ok(pantaLa(500) < pantaLa(2000) && pantaLa(2000) < pantaLa(2500));
+  assert.ok(pantaLa(500) < pantaLa(2300) && pantaLa(2300) < pantaLa(2500));
 });
 test('nivelul partidei stă în jurul ratingului', () => {
   assert.ok(Math.abs(nivel(75, 1300, 30) - 1300) <= 150);

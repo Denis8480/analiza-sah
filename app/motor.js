@@ -1,21 +1,20 @@
 // Vorbește UCI cu Stockfish, oriunde ar rula: worker WASM (laptop) sau binarul nativ din APK.
 
-/** Extensia: motorul complet pe mai multe fire. Fără izolare (SharedArrayBuffer) rămâne varianta mică. */
-export function prinWorker(complet = globalThis.crossOriginIsolated, baza = 'motor/') {
+const nuclee = () => navigator.hardwareConcurrency || 2;
+
+/** Un worker WASM. Cel complet are nevoie de izolare (SharedArrayBuffer), deci merge doar în extensie. */
+function prinWorker(complet, fire = 1, baza = 'motor/') {
   const w = new Worker(baza + (complet ? 'stockfish-19.js' : 'stockfish-19-lite-single.js'));
-  const t = {
-    nume: complet ? 'Stockfish 19' : 'Stockfish 19 Lite', fire: complet ? Math.max(1, Math.min(8, navigator.hardwareConcurrency - 2)) : 1, hash: complet ? 128 : 32,
-    trimite: l => w.postMessage(l), inchide: () => w.terminate(),
-  };
+  const t = { nume: complet ? 'Stockfish 19' : 'Stockfish 19 Lite', fire, hash: complet ? 64 : 16, trimite: l => w.postMessage(l), inchide: () => w.terminate() };
   w.onmessage = e => t.peLinie?.(String(e.data));
   w.onerror = e => t.peEroare?.(e.message || 'The engine did not start.');
   return t;
 }
 
 /** APK-ul: procesul nativ, prin puntea Java `Nativ`. */
-export function prinAndroid(punte = globalThis.Nativ) {
+function prinAndroid(punte = globalThis.Nativ) {
   const t = {
-    nume: 'Stockfish 19', fire: Math.max(1, Math.min(4, navigator.hardwareConcurrency >> 1)), hash: 64,
+    nume: 'Stockfish 19', fire: Math.max(1, Math.min(4, nuclee() >> 1)), hash: 64,
     trimite: l => punte.trimite(l), inchide: () => punte.opreste(),
   };
   globalThis.dinMotor = text => { for (const l of text.split('\n')) if (l) t.peLinie?.(l); };
@@ -86,8 +85,31 @@ export function citesteInfo(l, negru) {
   };
 }
 
+async function pornite(transporturi) {
+  const m = transporturi.map(t => new Motor(t));
+  try {
+    await Promise.race([Promise.all(m.map(x => x.porneste())), new Promise((_, nu) => setTimeout(() => nu(new Error('The engine is not answering.')), 20000))]);
+    return m;
+  } catch (e) { m.forEach(x => x.inchide()); throw e; }
+}
+
+/**
+ * Motoarele pentru o analiză. Mai multe poziții deodată, câte una de motor, merg mult mai repede decât
+ * toate nucleele pe aceeași poziție: 60 de mutări în 6 s în loc de 50 s.
+ * Motorul complet ține cam 700 MB fiecare, așa că îl folosește doar „Maximum”, cel mult două.
+ */
+export async function pornesteMotoare(complet) {
+  const mici = () => pornite(Array.from({ length: Math.max(2, Math.min(4, nuclee() - 1)) }, () => prinWorker(false)));
+  const nativ = () => pornite([prinAndroid()]);
+  const incercari = globalThis.Nativ ? (complet ? [nativ, mici] : [mici, nativ])
+    : complet && globalThis.crossOriginIsolated ? [() => pornite([1, 2].map(() => prinWorker(true, Math.max(1, Math.min(4, (nuclee() - 1) >> 1))))), mici] : [mici];
+  let eroare;
+  for (const f of incercari) try { return await f(); } catch (e) { eroare = e; console.warn('motor:', e.message); }
+  throw eroare;
+}
+
 export const PUTERI = {
-  rapid:  { nume: 'Fast',  adancime: 14, timp: 500 },
-  normal: { nume: 'Standard', adancime: 18, timp: 1500 },
-  maxim:  { nume: 'Maximum',  adancime: 24, timp: 6000 },
+  rapid:  { nume: 'Fast',     adancime: 14, timp: 500 },
+  normal: { nume: 'Standard', adancime: 16, timp: 800 },
+  maxim:  { nume: 'Maximum',  adancime: 22, timp: 3000 },
 };

@@ -54,7 +54,7 @@ export const sansaLui = (l, culoare, panta) => (culoare === 'w' ? sansa(l, panta
 // Ratingurile chess.com și Lichess nu sunt pe aceeași scară; trecerea asta e aproximativă.
 const peLichess = r => 0.8 * r + 550;
 // Sub ~1000 curba Lichess e prea blândă față de ce arată Game Review pe partide reale de 300-900.
-const PANTA_MINIMA = 0.0028;
+const PANTA_MINIMA = 0.0034;
 /**
  * Cât de repede devine un avantaj victorie, după rating: un începător câștigă mai rar din aceeași poziție.
  * Potrivit pe 25.737 de partide publice Lichess (unelte/calibreaza.mjs): 0.0019 la 1400, 0.0035 la 2200.
@@ -108,7 +108,7 @@ export function clasifica(a, b, { inCarte = false, pierdereAdversar = 0, rating 
   if (b.ev.final && b.ev.linii[0].mat === 0) return gata('top');
   const alDoilea = L2 ? sansaLui(L2, eu) : inainte;
   const altfel = eTop ? alDoilea : inainte;
-  if (pierdere < 2 && dupa >= 45 && altfel < 97 && eSacrificiu(m, b.fen, { ingaduitor: incepator })) return gata('genial');
+  if (pierdere < 2 && dupa >= 45 && altfel < 97 && eSacrificiu(m, b.fen)) return gata('genial');
   if (eTop) {
     const reia = m.captured && a.m?.captured && a.m.to === m.to;
     if (L2 && legale > 2 && inainte - alDoilea >= pragCritic && inainte >= 40 && !reia) return gata('critic');
@@ -125,14 +125,15 @@ export function clasifica(a, b, { inCarte = false, pierdereAdversar = 0, rating 
 }
 
 /** Pune `r` (felul) și `deschidere` pe fiecare nod care are evaluare de o parte și de alta. */
-export function claseaza(noduri, carte, ratinguri = {}) {
-  let inCarte = true, nume = '';
-  for (let i = 1; i < noduri.length; i++) {
+export function claseaza(noduri, carte, ratinguri = {}, deLa = 1) {
+  // `deLa`: la analiza în curs se clasează doar mutările noi
+  let inCarte = noduri[deLa - 1].inCarte ?? true, nume = noduri[deLa - 1].deschidere || '';
+  for (let i = deLa; i < noduri.length; i++) {
     const a = noduri[i - 1], b = noduri[i];
     const x = carte[cheie(b.fen)];
     inCarte &&= x !== undefined;
     if (inCarte && x) nume = x;
-    b.deschidere = nume;
+    b.deschidere = nume; b.inCarte = inCarte;
     b.r = a.ev && b.ev ? clasifica(a, b, { rating: ratinguri[b.m.color], inCarte, pierdereAdversar: a.r && a.r.fel !== 'carte' ? a.r.pierdere : 0 }) : undefined;
   }
   return noduri;
@@ -164,11 +165,12 @@ const nota = p => (p === null ? null : NOTE.find(([x]) => p >= x)[1]);
 /**
  * La ce nivel s-a jucat partida: ratingul, mutat după cât e precizia peste sau sub cea obișnuită la el.
  * Precizia obișnuită vine din aceleași partide Lichess: 73 la 1400, 84 la 2200.
+ * Rezultatul (1, 0 sau -1) contează și el: așa arată trei partide cu Game Rating cunoscut.
  */
-export function nivel(prec, rating, mutari) {
+export function nivel(prec, rating, mutari, rezultat = 0) {
   if (prec === null || !rating || mutari < 10) return null;
   const asteptata = 70 + (peLichess(rating) - 1200) * 0.0142;
-  return Math.max(100, Math.min(3200, Math.round((rating + (prec - asteptata) * 25) / 50) * 50));
+  return Math.max(100, Math.min(3200, Math.round((rating * (1 + 0.15 * rezultat) + (prec - asteptata) * 25) / 50) * 50));
 }
 
 export function rezumat(noduri, ratinguri = {}) {
@@ -178,7 +180,7 @@ export function rezumat(noduri, ratinguri = {}) {
     const pe = f => nota(precizieDin(ale.filter(([, i]) => f(i)).map(([n]) => pierdereFixa(n))));
     const prec = precizie(noduri, c);
     r[c] = {
-      precizie: prec, nivel: nivel(prec, ratinguri[c], ale.length),
+      precizie: prec, nivel: nivel(prec, ratinguri[c], ale.length, !ratinguri.castiga ? 0 : ratinguri.castiga === c ? 1 : -1),
       numar: Object.fromEntries(Object.keys(FELURI).map(k => [k, ale.filter(([n]) => n.r.fel === k).length])),
       parti: { Opening: pe(i => i < desc), Tactics: pe(i => i >= desc && eTactica(noduri[i - 1])), Strategy: pe(i => i >= desc && !eTactica(noduri[i - 1])) },
     };

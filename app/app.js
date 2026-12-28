@@ -3,7 +3,7 @@ import { Chessground } from 'chessground';
 import { FELURI, PRINCIPALE, RELE, citestePgn, clasifica, claseaza, evalFinal, nod, rezumat, sansa, scrieScor } from './analiza.js';
 import { ceaMaiBuna, explica, linie, peScurt } from './explica.js';
 import { dinUci } from './tabla.js';
-import { Motor, PUTERI, prinAndroid, prinWorker } from './motor.js';
+import { PUTERI, pornesteMotoare } from './motor.js';
 import { ia, pune, setari } from './baza.js';
 import * as chesscom from './chesscom.js';
 
@@ -14,21 +14,56 @@ const spune = e => esc(e?.message || e);
 const util = () => setari.get('utilizator', '');
 const carte = fetch('deschideri.json').then(r => r.json());
 
-// ---------- Motorul: unul singur, pornit la prima nevoie ----------
-let motor;
-function iaMotor() {
-  return (motor ??= (async () => {
-    if (!globalThis.Nativ) {
-      // pagina pentru iPhone are doar varianta mică a motorului
-      if (globalThis.crossOriginIsolated) try { return await new Motor(prinWorker(true)).porneste(); } catch (e) { console.warn('motor complet:', e.message); }
-      return new Motor(prinWorker(false)).porneste();
-    }
-    // unele telefoane nu lasă procesul nativ să pornească; atunci merge varianta mică, în pagină
-    const nativ = new Motor(prinAndroid());
-    try {
-      return await Promise.race([nativ.porneste(), new Promise((_, nu) => setTimeout(() => nu(new Error('The native engine is not answering.')), 15000))]);
-    } catch (e) { console.warn('motor nativ:', e.message); nativ.inchide(); return new Motor(prinWorker(false)).porneste(); }
-  })().catch(e => { motor = null; throw e; }));
+// ---------- Motoarele: pornite la prima nevoie, ținute cât timp puterea rămâne aceeași ----------
+let motoare = null;
+function iaMotoare() {
+  const complet = setari.get('putere', 'normal') === 'maxim';
+  if (motoare?.complet === complet) return motoare.gata;
+  motoare?.gata.then(m => m.forEach(x => x.inchide()), () => {});
+  const acestea = { complet, gata: pornesteMotoare(complet) };
+  acestea.gata.catch(() => { if (motoare === acestea) motoare = null; });
+  return (motoare = acestea).gata;
+}
+const reiaMotoare = () => { motoare?.gata.then(m => m.forEach(x => x.inchide()), () => {}); motoare = null; };
+
+const eNegru = fen => fen.split(' ')[1] === 'b';
+const evalueaza = async (m, L, i, putere, semnal) => evalFinal(L[i].fen) || m.cauta({
+  ...PUTERI[putere], start: L[0].fen, mutari: L.slice(1, i + 1).map(n => n.m.uci), negru: eNegru(L[i].fen), semnal,
+});
+
+// ce s-a calculat dintr-o partidă întreruptă rămâne și se continuă de acolo
+const incepute = new Map();
+/** Pune `ev` pe toate nodurile, cu toate motoarele deodată. `peNod` se cheamă la fiecare poziție gata. */
+async function analizeazaPartida(id, noduri, semnal, peNod = () => {}) {
+  const putere = setari.get('putere', 'normal'), kA = 'analiza:' + id, ordine = Object.keys(PUTERI), vechi = await ia(kA);
+  if (vechi && vechi.ev.length === noduri.length && ordine.indexOf(vechi.putere) >= ordine.indexOf(putere)) { vechi.ev.forEach((e, i) => { noduri[i].ev = e; }); return; }
+  const cheia = `${id}|${putere}`, ev = incepute.get(cheia) || [];
+  incepute.set(cheia, ev);
+  ev.forEach((e, i) => { noduri[i].ev = e; });
+  globalThis.Nativ?.treaz(true);
+  try {
+    const M = await iaMotoare();
+    semnal.throwIfAborted();
+    M.forEach(m => m.partidaNoua());
+    let k = 0;
+    await Promise.all(M.map(async m => {
+      while (k < noduri.length) {
+        const i = k++;
+        if (!ev[i]) ev[i] = await evalueaza(m, noduri, i, putere, semnal);
+        semnal.throwIfAborted();
+        noduri[i].ev = ev[i];
+        peNod(i);
+      }
+    }));
+    await pune(kA, { putere, ev });
+    incepute.delete(cheia);
+  } finally { globalThis.Nativ?.treaz(false); }
+}
+const ratinguriDin = g => ({ w: +g.alb.rating || undefined, b: +g.negru.rating || undefined, castiga: g.alb.rez === 'win' ? 'w' : g.negru.rez === 'win' ? 'b' : undefined });
+function tinePrecizia(g, R) {
+  const p = JSON.parse(setari.get('precizii', '{}'));
+  p[g.id] = { w: R.w.precizie || 0, b: R.b.precizie || 0 };
+  setari.set('precizii', JSON.stringify(p));
 }
 
 // ---------- Desene mici ----------
@@ -141,15 +176,16 @@ const culoareaMea = g => (eEu(g, 'w') ? 'w' : eEu(g, 'b') ? 'b' : null);
 const rezultat = r => (r === 'win' ? ['v', '+', 'Won'] : ['checkmated', 'timeout', 'resigned', 'abandoned', 'lose'].includes(r) ? ['i', '−', 'Lost'] : ['r', '=', 'Draw']);
 
 async function paginaLista() {
-  let viu = true; iesire = () => { viu = false; };
+  let viu = true; const oprire = new AbortController();
+  iesire = () => { viu = false; oprire.abort(); };
   const u = util(), kLista = 'lista:' + u.toLowerCase();
   ecran.innerHTML = `<div class="pagina"><div class="bara"><h1>${esc(u)}</h1><button data-h="#/pgn">PGN</button><button data-h="#/setari">Settings</button></div>
     <p class="stare stins" role="status">Looking for new games…</p><div class="partide"></div><button class="mai" hidden>Older games</button></div>`;
   ecran.onclick = e => { const h = e.target.closest('[data-h]')?.dataset.h; if (h) location.hash = h; };
   const stare = $('.stare'), cutie = $('.partide'), mai = $('.mai');
-  const precizii = JSON.parse(setari.get('precizii', '{}'));
   let toate = [], aratate = 40, ramase = [];
   const arata = () => {
+    const precizii = JSON.parse(setari.get('precizii', '{}'));
     cutie.innerHTML = toate.slice(0, aratate).map(g => {
       const c = culoareaMea(g) || 'w', eu = c === 'w' ? g.alb : g.negru, el = c === 'w' ? g.negru : g.alb, [k, s, t] = rezultat(eu.rez), p = precizii[g.id];
       return `<button class="partida" data-h="#/joc/${esc(g.id)}"><span class="rez ${k}" role="img" aria-label="${t}">${s}</span>
@@ -180,6 +216,16 @@ async function paginaLista() {
     await pune(kLista, toate.slice(0, 100));
     globalThis.chrome?.storage?.local.set({ vazut: toate[0]?.cand || 0 });
     globalThis.chrome?.action?.setBadgeText({ text: '' });
+    // ultima partidă se analizează din mers, ca să fie gata când o deschizi
+    const g = toate[0];
+    if (g && !(await ia('analiza:' + g.id))) try {
+      const { noduri } = citestePgn(g.pgn);
+      if (noduri.length < 2) return;
+      stare.textContent = 'Getting your latest game ready…';
+      await analizeazaPartida(g.id, noduri, oprire.signal);
+      tinePrecizia(g, rezumat(claseaza(noduri, await carte, ratinguriDin(g)), ratinguriDin(g)));
+      if (viu) { stare.textContent = ''; arata(); }
+    } catch (e) { if (viu) { stare.textContent = ''; console.warn(e.message); } }
   } catch (e) { if (viu) stare.textContent = e.message + (toate.length ? ' Showing saved games.' : ''); }
 }
 
@@ -204,13 +250,12 @@ async function paginaJoc(id) {
   const cartea = await carte, { noduri } = citestePgn(g.pgn);
   if (oprire.signal.aborted) return;
 
-  const ratinguri = { w: +g.alb.rating || undefined, b: +g.negru.rating || undefined };
+  const ratinguri = ratinguriDin(g);
   const eu = culoareaMea(g), putere = setari.get('putere', 'normal'), N = noduri.length - 1;
   // i: poziția arătată; ramura: mutările încercate de utilizator, pornind din noduri[ramura.baza];
   // demo: varianta care se joacă singură la „Show” sau „Best”
   S = { mod: 'sumar', i: 0, intors: eu === 'b', gata: false, ramura: null, demo: null, exersez: false, mesaj: '', eroare: '', toate: false };
   const lista = () => (S.ramura ? noduri.slice(0, S.ramura.baza + 1).concat(S.ramura.noduri) : noduri);
-  const negru = fen => fen.split(' ')[1] === 'b';
 
   ecran.innerHTML = `<div class="rev">
     <header class="antet"><button class="gol" data-c="iesi" aria-label="Back">${icon(I.inapoi)}</button><h1>Game Review</h1>
@@ -309,9 +354,7 @@ async function paginaJoc(id) {
         + `<tr><td colspan="4"><button class="gol lat" data-c="toate" aria-expanded="${S.toate}" aria-label="${S.toate ? 'Show fewer' : 'Show all move types'}">${icon(S.toate ? 'M6 15l6-6 6 6' : I.jos)}</button></td></tr>`;
       if (R.w.nivel || R.b.nivel) h += rand('Game Rating', c => `${cutie(c)}${R[c].nivel ?? '-'}</span>`, '', 'linie');
       h += Object.keys(R.w.parti).map((t, i) => rand(t, c => (R[c].parti[t] ? semn(R[c].parti[t]) : '-'), '', i ? '' : 'linie')).join('');
-      const p = JSON.parse(setari.get('precizii', '{}'));
-      p[g.id] = { w: R.w.precizie || 0, b: R.b.precizie || 0 };
-      setari.set('precizii', JSON.stringify(p));
+      tinePrecizia(g, R);
     }
     el.innerHTML = `<table>${h}</table>${R && noduri[N].deschidere ? `<p class="stins">${esc(noduri[N].deschidere.slice(4))}</p>` : ''}`;
   }
@@ -321,7 +364,7 @@ async function paginaJoc(id) {
   const cuSemn = n => n.r && (ARATATE.includes(n.r.fel) || n.r.fel === 'top');
   const mutare = (n, i) => `<button data-i="${i}" ${cuSemn(n) ? `style="color:${FELURI[n.r.fel].culoare}"` : ''}>${cuSemn(n) ? semn(n.r.fel) : ''}<span>${figurine(n.m.san)}</span></button>`;
   function mutari() {
-    const prim = negru(noduri[0].fen) ? 1 : 0, nr0 = +noduri[0].fen.split(' ')[5], a = [], b = [];
+    const prim = eNegru(noduri[0].fen) ? 1 : 0, nr0 = +noduri[0].fen.split(' ')[5], a = [], b = [];
     noduri.slice(1).forEach((n, k) => {
       const poz = k + prim;
       if (poz % 2 === 0 || k === 0) { const t = `<span class="nr">${nr0 + (poz >> 1)}.</span>`; a.push(t); b.push(t); }
@@ -407,7 +450,8 @@ async function paginaJoc(id) {
   async function verifica(ramura, i, exercitiu) {
     const L = lista(), a = L[i - 1], b = L[i];
     try {
-      a.ev ??= await evalueaza(L, i - 1); b.ev ??= await evalueaza(L, i);
+      const [m] = await iaMotoare();
+      a.ev ??= await evalueaza(m, L, i - 1, putere, oprire.signal); b.ev ??= await evalueaza(m, L, i, putere, oprire.signal);
     } catch (e) { if (!oprire.signal.aborted) { S.eroare = e.message; arata(); } return; }
     b.r = clasifica(a, b, { rating: ratinguri[b.m.color], pierdereAdversar: a.r?.pierdere || 0 });
     if (S.ramura !== ramura || S.i !== i) return;
@@ -420,35 +464,26 @@ async function paginaJoc(id) {
     arata();
   }
 
-  async function evalueaza(L, i) {
-    return evalFinal(L[i].fen) || (await iaMotor()).cauta({
-      ...PUTERI[putere], start: L[0].fen, mutari: L.slice(1, i + 1).map(n => n.m.uci), negru: negru(L[i].fen), semnal: oprire.signal,
-    });
-  }
-
   async function analizeaza() {
     S.eroare = '';
-    const kA = 'analiza:' + g.id, vechi = await ia(kA), ordine = Object.keys(PUTERI);
-    if (vechi && vechi.ev.length === noduri.length && ordine.indexOf(vechi.putere) >= ordine.indexOf(putere)) vechi.ev.forEach((e, i) => { noduri[i].ev = e; });
-    else {
-      globalThis.Nativ?.treaz(true);
-      try {
-        (await iaMotor()).partidaNoua();
-        for (let i = 0; i <= N; i++) {
-          noduri[i].ev ??= await evalueaza(noduri, i);
-          if (oprire.signal.aborted) return;
-          claseaza(noduri.slice(0, i + 1), cartea, ratinguri);
-          if (i) improspateaza(i);
+    let clasate = 1; // mutările se clasează în ordine, chiar dacă pozițiile vin amestecate
+    try {
+      await analizeazaPartida(g.id, noduri, oprire.signal, () => {
+        const deLa = clasate;
+        while (clasate <= N && noduri[clasate].ev && noduri[clasate - 1].ev) clasate++;
+        if (clasate > deLa) {
+          claseaza(noduri.slice(0, clasate), cartea, ratinguri, deLa);
+          for (let i = deLa; i < clasate; i++) improspateaza(i);
           grafic();
-          if (S.i === i && S.mod === 'joc' && !S.ramura) arata(); else if (S.mod === 'sumar') antrenor();
-          marcheaza();
+          if (S.mod === 'joc' && !S.ramura && S.i >= deLa && S.i < clasate) arata(); else marcheaza();
         }
-        await pune(kA, { putere, ev: noduri.map(n => n.ev) });
-      } catch (e) {
-        if (oprire.signal.aborted) return;
-        motor = null; S.eroare = e.message; arata(); return;
-      } finally { globalThis.Nativ?.treaz(false); }
+        if (S.mod === 'sumar') antrenor();
+      });
+    } catch (e) {
+      if (oprire.signal.aborted) return;
+      reiaMotoare(); S.eroare = e.message; arata(); return;
     }
+    if (oprire.signal.aborted) return;
     claseaza(noduri, cartea, ratinguri);
     S.gata = true; mutari(); grafic(); sumar(); arata();
   }

@@ -8,7 +8,8 @@ One vanilla-JS codebase ships as a **Chrome extension**, an **iPhone web app** a
 
 ## Features
 - **Finds your games** from your username. The extension notifies you when a new one ends.
-- **Labels every move**, adjusted to each player's rating.
+- **Labels every move**, from Brilliant to Blunder.
+- **Fast**: most games are reviewed in seconds, and your latest one is prepared while you look at the list.
 - **Show** plays the line on the board and explains it: the piece left hanging, the fork you allowed, the mate you missed.
 - **Best** shows the stronger move. **Retry** lets you find it yourself and checks your answer.
 - Swipe through the moves, or try any variation on the board.
@@ -21,7 +22,7 @@ One vanilla-JS codebase ships as a **Chrome extension**, an **iPhone web app** a
 | **Android** (64-bit, 8+) | Install `analiza-sah.apk` from [Releases](../../releases/latest). You can also share a game to it from the chess.com app. |
 | **Laptop** (Chrome, Brave, Edge) | Unzip `analiza-sah-extensie.zip` from [Releases](../../releases/latest), open `chrome://extensions`, turn on Developer mode, click Load unpacked and pick the folder. |
 
-The laptop and Android versions run the full Stockfish 19. The iPhone version runs its lite network (about 2 MB instead of 100), which is weaker but still far above human level.
+Reviews run several engines side by side, one position each: a 60-move game takes about 5 seconds on an M-series MacBook. **Fast** and **Standard** use Stockfish 19 Lite, which has a smaller network but is still far above human level. **Maximum** uses the full Stockfish 19 on laptop and Android and takes about a minute. The iPhone version always uses Lite.
 
 ## Privacy and fair play
 The only network request reads your games from [chess.com's public archive](https://www.chess.com/news/view/published-data-api). Analysis and history stay on the device. The archive only has finished games, and the extension never reads or changes chess.com pages. Don't use any analysis tool during a game.
@@ -36,9 +37,9 @@ The only network request reads your games from [chess.com's public archive](http
 | `app/app.js` | interface |
 | `extensie/`, `android/`, `web/` | the three shells |
 
-A move is judged by the winning chances it loses, using [chess.com's published cutoffs](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc) (2, 5, 10 and 20%). How an evaluation turns into winning chances depends on rating, fitted on 25,737 games from the [Lichess open database](https://database.lichess.org) (`unelte/calibreaza.mjs`).
+A move is judged by the winning chances it loses, using [chess.com's published cutoffs](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc) (2, 5, 10 and 20%). How an evaluation turns into winning chances depends on rating above about 2000, fitted on 25,737 games from the [Lichess open database](https://database.lichess.org) (`unelte/calibreaza.mjs`). Below that it is one fixed curve, tuned on three chess.com reviews: 38 of the 47 moves marked on their graphs get the same label.
 
-Chess.com does not publish its exact formulas, so results are close, not identical. Accuracy was fitted on 11 games rated roughly 300-900 with known chess.com accuracy, and is off by 4.4 points on average on those same games. Labels for Brilliant, Great and Tricky, and the game rating, are this project's own estimates.
+Chess.com does not publish its exact formulas, so results are close, not identical. Accuracy was fitted on 11 games rated roughly 300-900 with known chess.com accuracy, and is off by 4.4 points on average on those same games. On two later games it was off by about 1.5 points. Labels for Brilliant, Great and Tricky, and the game rating, are this project's own estimates.
 
 ## Development
 Needs Node 24. Code comments and names are in Romanian.
