@@ -142,7 +142,7 @@ export function claseaza(noduri, carte, ratinguri = {}, deLa = 1) {
 export const precizieMutare = pierdere => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * pierdere) - 3.1669));
 
 // precizia nu ține de rating, ca să se poată compara între partide
-const pierdereFixa = n => (n.r.eTop ? 0 : Math.max(0, n.r.inainte - n.r.dupa));
+export const pierdereFixa = n => (n.r.eTop ? 0 : Math.max(0, n.r.inainte - n.r.dupa));
 const medie = v => v.reduce((a, b) => a + b, 0) / v.length;
 
 /**

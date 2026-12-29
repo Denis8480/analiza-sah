@@ -93,6 +93,32 @@ export function motive(fen, uci, anterior) {
   return r;
 }
 
+const pioniDin = (c, cul) => { const v = Array(8).fill(0); for (const p of c.board().flat()) if (p?.type === 'p' && p.color === cul) v[p.square.charCodeAt(0) - 97]++; return v; };
+/** Ce strică mutarea în poziție: pioni dublați sau izolați, regele rămas fără adăpost. */
+function structura(fen, m) {
+  const c = new Chess(fen), dupa = joaca(fen, m.uci).c, r = [], a = pioniDin(c, m.color), b = pioniDin(dupa, m.color);
+  const singuri = v => v.filter((n, k) => n && !v[k - 1] && !v[k + 1]).length, dublati = v => v.filter(n => n > 1).length;
+  if (dublati(b) > dublati(a)) r.push('leaves doubled pawns');
+  if (singuri(b) > singuri(a)) r.push('leaves an isolated pawn with no pawn to defend it');
+  const expus = (x, v) => { const k = x.findPiece({ type: 'k', color: m.color })[0].charCodeAt(0) - 97; return [k - 1, k, k + 1].filter(f => f >= 0 && f < 8 && !v[f]).length; };
+  const dame = dupa.findPiece({ type: 'q', color: alta(m.color) }).length;
+  if (dame && expus(dupa, b) > expus(c, a)) r.push('leaves the king with less pawn cover');
+  return r;
+}
+
+// Planul celui la mutare, din mutările lui liniștite din varianta motorului.
+function plan(fen, pv) {
+  const c = new Chess(fen), eu = c.turn(), r = [];
+  let ant;
+  for (const u of pv.slice(0, 5)) {
+    const f = c.fen(), al = c.turn() === eu;
+    let m; try { m = c.move(dinUci(u)); } catch { break; }
+    if (al && !m.captured) { const x = motive(f, u, ant).filter(z => !/^(threatens|gets out|moves the|recaptures)/.test(z))[0]; if (x) r.push(`${m.san}, which ${x}`); }
+    ant = m;
+  }
+  return r.slice(0, 2);
+}
+
 // Semne de mutare slabă când nu se pierde nici material, nici mat.
 function motiveRele(fen, m, noduri, i) {
   const p = fen.split(' '), ply = (+p[5] - 1) * 2 + (p[1] === 'b' ? 1 : 0), r = [];
@@ -103,6 +129,7 @@ function motiveRele(fen, m, noduri, i) {
   if (ply < 20 && 'nbq'.includes(m.piece) && !m.captured && m.from[1] !== acasa && noduri[i - 2]?.m?.to === m.from) r.push('moves the same piece again instead of developing another one');
   if (ply < 10 && m.piece === 'q' && m.from[1] === acasa && !m.captured) r.push('brings the queen out too early, where it can be chased');
   if (m.piece === 'n' && /[ah]/.test(m.to[0]) && !m.captured) r.push('puts the knight on the edge, where it controls few squares');
+  r.push(...structura(fen, m));
   return r;
 }
 
@@ -112,6 +139,22 @@ const stare = (l, c) => {
   return x > 500 ? 'winning' : x > 200 ? 'much better' : x > 70 ? 'slightly better' : x >= -70 ? 'equal' : x >= -200 ? 'slightly worse' : x >= -500 ? 'much worse' : 'losing';
 };
 const care = (x, n = 1) => (x.length ? `, which ${siruri(x.slice(0, n))}` : '');
+
+/** Ce s-a întâmplat la mutarea `i`: maturi, material și tema greșelii. */
+export function fapte(noduri, i) {
+  const a = noduri[i - 1], b = noduri[i], { m } = b, cul = m.color, el = alta(cul), L1 = a.ev.linii[0], D = b.ev.linii[0];
+  const aveaMat = matPentru(L1, cul) && !(matPentru(D, cul) && Math.abs(L1.mat) > 1), iaMat = matPentru(D, el) && !matPentru(L1, el), raspuns = D.pv[0];
+  const pierdut = raspuns ? bilant(a.fen, [m.uci, ...D.pv], cul) : 0, castigat = bilant(a.fen, L1.pv, cul);
+  const rataMaterial = !aveaMat && castigat >= 1 && castigat > Math.max(0, pierdut), pierde = !iaMat && !!raspuns && pierdut <= -1 && pierdut < castigat;
+  const dupaTactica = (fen, uci) => ({ furculita: 'fork', legatura: 'pin', frigaruie: 'pin', 'sah-descoperit': 'discovered', 'sah-dublu': 'discovered' })[tactici(fen, uci)[0]?.tip];
+  let tema;
+  if (aveaMat) tema = 'mateMissed';
+  else if (iaMat) tema = 'mateAllowed';
+  else if (pierde) tema = joaca(b.fen, raspuns).m.captured ? 'hanging' : dupaTactica(b.fen, raspuns) || 'tactic';
+  else if (rataMaterial) tema = dupaTactica(a.fen, L1.pv[0]) || (joaca(a.fen, L1.pv[0]).m.captured ? 'free' : 'tactic');
+  else tema = a.fen.split(' ')[0].replace(/[^nbrqNBRQ]/g, '').length <= 6 ? 'endgame' : i <= 20 ? 'opening' : 'position';
+  return { aveaMat, iaMat, pierdut, castigat, rataMaterial, pierde, tema };
+}
 
 /**
  * Explicația mutării `i`: titlul scurt, propozițiile pentru „Show” și varianta care se joacă pe tablă.
@@ -138,18 +181,19 @@ export function explica(noduri, i) {
       const y = motive(a.fen, top, a.m).filter(z => !x.includes(z));
       text.push(`${sanTop} was slightly better${care(y)}.`);
     }
+    if (text.length < 2 && !b.ev.final && ['top', 'excelent', 'bun'].includes(r.fel) && Math.abs(D.cp ?? 9999) < 150 && D.pv.length > 2) {
+      const p = plan(randulCeluilalt(b.fen) ? joaca(b.fen, D.pv[0]).fen : b.fen, D.pv.slice(1));
+      if (p.length) text.push(`A good plan next: ${p[0]}.`);
+    }
     return iese();
   }
 
-  const el = alta(cul), aveaMat = matPentru(L1, cul) && !(matPentru(D, cul) && Math.abs(L1.mat) > 1);
-  const iaMat = matPentru(D, el) && !matPentru(L1, el), raspuns = D.pv[0];
-  const pierdut = raspuns ? bilant(a.fen, [m.uci, ...D.pv], cul) : 0, castigat = bilant(a.fen, L1.pv, cul);
-  const rataMaterial = !aveaMat && castigat >= 1 && castigat > Math.max(0, pierdut);
+  const { aveaMat, iaMat, pierdut, rataMaterial, pierde } = fapte(noduri, i), raspuns = D.pv[0];
   let gasit = false;
 
   if (aveaMat) { text.push(`There was mate in ${Math.abs(L1.mat)}: ${linie(a.fen, L1.pv, 7)}.`); gasit = true; }
   if (iaMat) { text.push(`This allows mate in ${Math.abs(D.mat)}: ${linie(b.fen, D.pv, 7)}.`); gasit = true; }
-  else if (raspuns && pierdut <= -1 && pierdut < castigat) {
+  else if (pierde) {
     const x = joaca(b.fen, raspuns).m, t = tactici(b.fen, raspuns).find(y => y.tip !== 'mat');
     if (x.captured) {
       const randEl = randulCeluilalt(a.fen), era = randEl && capturi(randEl).some(y => y.to === x.to);
@@ -189,4 +233,19 @@ export function peScurt(noduri, eu) {
   if (genial) return `${nr(genial[1])} was brilliant! ${rau ? `Let's also look at ${nr(rau[1])}.` : 'A great game.'}`;
   if (!rau) return 'A clean game, with no real mistakes. Well played!';
   return `The biggest lesson is in ${nr(rau[1])}. ${explica(noduri, rau[1]).text[0]}`;
+}
+
+/** Ce a știut să facă un jucător: motive tactice și obiceiuri bune, din mutările lui bune. Lista e a acestei aplicații. */
+export function priceperi(noduri, cul) {
+  const r = new Map(), pune = (k, i) => { if (!r.has(k)) r.set(k, i); };
+  noduri.forEach((n, i) => {
+    if (n.m?.color !== cul || !n.r || RELE.includes(n.r.fel)) return;
+    const a = noduri[i - 1], { m } = n;
+    for (const t of tactici(a.fen, m.uci)) pune({ mat: 'Checkmate', 'sah-dublu': 'Double check', 'sah-descoperit': 'Discovered check', furculita: 'Fork', legatura: 'Pin', frigaruie: 'Skewer' }[t.tip], i);
+    if (m.captured && a.m?.to !== m.to && VAL[m.captured] >= 3 && castigCaptura(a.fen, m) >= VAL[m.captured]) pune('Took a free piece', i);
+    if (/^O-O/.test(m.san) && i <= 24) pune('Castled early', i);
+    if (m.promotion) pune('Promotion', i);
+    if (n.r.fel === 'genial') pune('Sacrifice', i);
+  });
+  return [...r].map(([nume, i]) => ({ nume, i }));
 }

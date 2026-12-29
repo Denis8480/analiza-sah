@@ -1,4 +1,5 @@
-// Arhiva publică chess.com: fără cont, fără cheie, doar partide terminate. E singurul lucru luat de pe net.
+// Arhiva publică chess.com: fără cont, fără cheie, doar partide terminate și poze de profil. Altceva nu se ia de pe net.
+import { ia, pune } from './baza.js';
 const BAZA = 'https://api.chess.com/pub/player/';
 
 async function json(url) {
@@ -30,3 +31,14 @@ export async function cauta(u, id, cate = 3) {
   return null;
 }
 export const idDinText = t => t.match(/chess\.com\/(?:[a-z]{2}\/)?(?:game|analysis\/game)\/(?:live\/|daily\/)?([\w-]+)/i)?.[1];
+
+/** Adresa pozei de profil, ținută minte o săptămână. null când nu are sau nu se poate afla. */
+export async function poza(nume) {
+  const k = 'poza:' + nume.toLowerCase(), v = await ia(k);
+  if (v && Date.now() - v.cand < 6048e5) return v.url;
+  try {
+    const url = (await json(BAZA + encodeURIComponent(nume.toLowerCase()))).avatar || null;
+    await pune(k, { url, cand: Date.now() });
+    return url;
+  } catch { return null; }
+}

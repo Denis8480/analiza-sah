@@ -13,7 +13,12 @@ One vanilla-JS codebase ships as a **Chrome extension**, an **iPhone web app** a
 - **Show** plays the line on the board and explains it: the piece left hanging, the fork you allowed, the mate you missed.
 - **Best** shows the stronger move. **Retry** lets you find it yourself and checks your answer.
 - Swipe through the moves, or try any variation on the board.
-- Accuracy, estimated game rating, evaluation graph, opening names (3,300+ openings).
+- Accuracy, estimated game rating, evaluation graph, skills shown, opening names (3,300+ openings).
+- **Learn** replays your own mistakes with spaced repetition, and accepts any move the engine finds good enough.
+- **Puzzles**: thousands of Lichess puzzles, matched to your puzzle rating and filtered by theme.
+- **Play** against eight bots, from beginner to full Stockfish, then review the game. Bot ratings are rough estimates.
+- **Insights**: results, accuracy over time and by phase, your most common mistakes, time use, openings.
+- **Share** a review as an image (iPhone and laptop).
 
 ## Install
 | Device | How |
@@ -25,7 +30,7 @@ One vanilla-JS codebase ships as a **Chrome extension**, an **iPhone web app** a
 Reviews run several engines side by side, one position each: a 60-move game takes about 5 seconds on an M-series MacBook. **Fast** and **Standard** use Stockfish 19 Lite, which has a smaller network but is still far above human level. **Maximum** uses the full Stockfish 19 on laptop and Android and takes about a minute. The iPhone version always uses Lite.
 
 ## Privacy and fair play
-The only network request reads your games from [chess.com's public archive](https://www.chess.com/news/view/published-data-api). Analysis and history stay on the device. The archive only has finished games, and the extension never reads or changes chess.com pages. Don't use any analysis tool during a game.
+The only network requests read your games and the players' profile pictures from [chess.com's public data](https://www.chess.com/news/view/published-data-api). Analysis and history stay on the device. The archive only has finished games, and the extension never reads or changes chess.com pages. Don't use any analysis tool during a game.
 
 ## How it works
 | File | Role |
@@ -34,7 +39,10 @@ The only network request reads your games from [chess.com's public archive](http
 | `app/analiza.js` | win chances, move labels, accuracy, game rating |
 | `app/tabla.js` | static exchange evaluation, hanging pieces, forks, pins, sacrifices |
 | `app/explica.js` | turns engine lines into sentences |
-| `app/app.js` | interface |
+| `app/jurnal.js` | mistakes to repeat and the numbers behind Insights |
+| `app/antrenament.js` | puzzle choice and rating, how the bots pick a move |
+| `app/app.js`, `app/comune.js` | game list and review, parts shared by all screens |
+| `app/exercitii.js`, `app/robot.js`, `app/cifre.js`, `app/poza.js`, `app/sunete.js` | puzzles and practice, bots, Insights, share image, sounds |
 | `extensie/`, `android/`, `web/` | the three shells |
 
 A move is judged by the winning chances it loses, using [chess.com's published cutoffs](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc) (2, 5, 10 and 20%). How an evaluation turns into winning chances depends on rating above about 2000, fitted on 25,737 games from the [Lichess open database](https://database.lichess.org) (`unelte/calibreaza.mjs`). Below that it is one fixed curve, tuned on three chess.com reviews: 38 of the 47 moves marked on their graphs get the same label.
@@ -54,4 +62,4 @@ Needs Node 24. Code comments and names are in Romanian.
 GitHub Actions builds and signs the APK. Locally: `./unelte/stockfish-android.sh`, then `gradle -p android assembleDebug`. Pushing a `v*` tag publishes a release.
 
 ## License
-GPL-3.0, like [Stockfish](https://stockfishchess.org) and [chessground](https://github.com/lichess-org/chessground). Also uses [Stockfish.js](https://github.com/nmrugg/stockfish.js), [chess.js](https://github.com/jhlywa/chess.js) (BSD) and [Lichess openings](https://github.com/lichess-org/chess-openings) (CC0). Independent project, not affiliated with Chess.com.
+GPL-3.0, like [Stockfish](https://stockfishchess.org) and [chessground](https://github.com/lichess-org/chessground). Also uses [Stockfish.js](https://github.com/nmrugg/stockfish.js), [chess.js](https://github.com/jhlywa/chess.js) (BSD) and [Lichess openings](https://github.com/lichess-org/chess-openings) and [puzzles](https://database.lichess.org/#puzzles) (CC0). Independent project, not affiliated with Chess.com.
