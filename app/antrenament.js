@@ -46,3 +46,19 @@ export function alegeMutare(linii, robot, fen, rnd = Math.random) {
   const scor = l => (l.mat !== undefined ? Math.sign(l.mat) * semn * 2000 : Math.max(-1200, Math.min(1200, l.cp * semn)));
   return linii.map(l => ({ uci: l.pv[0], s: scor(l) + (robot.abatere ? normal(rnd) * robot.abatere : 0) })).sort((a, b) => b.s - a.s)[0].uci;
 }
+
+// ---------- Planul zilei ----------
+export const ziua = (d = new Date()) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-');
+const ieri = zi => { const d = new Date(zi + 'T12:00'); d.setDate(d.getDate() - 1); return ziua(d); };
+export const PASI = ['greseli', 'puzzle', 'final'];
+/** Planul de azi: cel început sau unul nou, care duce seria mai departe. */
+export const planAzi = (p, zi, scadente, tema = '') => (p?.zi === zi ? p
+  : { zi, tema, cota: { greseli: Math.min(3, scadente), puzzle: 5, final: 1 }, facut: { greseli: 0, puzzle: 0, final: 0 }, serie: p?.serie || 0, ultima: p?.ultima || null });
+export const planGata = p => PASI.every(k => p.facut[k] >= p.cota[k]);
+export function avanseaza(p, pas) {
+  const q = { ...p, facut: { ...p.facut, [pas]: p.facut[pas] + 1 } };
+  if (planGata(q) && q.ultima !== q.zi) { q.serie = q.ultima === ieri(q.zi) ? q.serie + 1 : 1; q.ultima = q.zi; }
+  return q;
+}
+/** Seria se pierde abia după o zi întreagă sărită. */
+export const serieAcum = (p, zi) => (p?.ultima && [zi, ieri(zi)].includes(p.ultima) ? p.serie : 0);

@@ -17,7 +17,7 @@ export const luni = async u => (await json(`${BAZA}${encodeURIComponent(u.toLowe
 export const partide = async luna => (await json(luna)).games.filter(g => g.rules === 'chess' && g.pgn).reverse().map(scurt);
 
 const scurt = g => ({
-  id: idDin(g.url), url: g.url, pgn: g.pgn, cand: g.end_time, ritm: g.time_class,
+  id: idDin(g.url), url: g.url, pgn: g.pgn, fen: g.fen, cand: g.end_time, ritm: g.time_class,
   alb: { nume: g.white.username, rating: g.white.rating, rez: g.white.result },
   negru: { nume: g.black.username, rating: g.black.rating, rez: g.black.result },
 });

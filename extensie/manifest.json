@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Chess Review",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Reviews your finished chess.com games on your own device with Stockfish 19.",
   "minimum_chrome_version": "116",
   "icons": { "16": "16.png", "48": "48.png", "128": "128.png" },

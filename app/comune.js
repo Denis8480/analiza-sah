@@ -5,6 +5,7 @@ import { FELURI, citestePgn, evalFinal } from './analiza.js';
 import { PUTERI, pornesteMotoare } from './motor.js';
 import { ia, pune, setari } from './baza.js';
 import { fisa, greseli } from './jurnal.js';
+import { STARI, fata } from './desene.js';
 
 export const ecran = document.getElementById('ecran');
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -102,16 +103,24 @@ export const I = {
   inapoi: 'M15 5l-7 7 7 7', inainte: 'M9 5l7 7-7 7', inchide: 'M6 6l12 12M18 6L6 18', intoarce: 'M7 4v15M3.500 7.500L7 4l3.500 3.500M17 20V5M13.500 16.500L17 20l3.500-3.500',
   setari: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.500v5M8 14.500v5', arata: 'M2 12c3-5 6.500-7 10-7s7 2 10 7c-3 5-6.500 7-10 7s-7-2-10-7zM12 9a3 3 0 100 6 3 3 0 000-6z',
   top: 'M12 3l2.700 5.900 6.300.7-4.700 4.300 1.300 6.300L12 17l-5.600 3.200 1.300-6.300L3 9.600l6.300-.7z', reia: 'M4 5v5h5M4.600 10a8 8 0 111.200 7', jos: 'M6 9l6 6 6-6',
+  robot: 'M5 8h14v11H5zM12 8V4M9.500 12.500v1.500M14.500 12.500v1.500',
   bec: 'M9 18h6M10 21h4M12 3a6 6 0 00-3.500 10.900V15h7v-1.100A6 6 0 0012 3z', steag: 'M5 21V4M5 5h12l-2.500 4 2.500 4H5', plus: 'M12 5v14M5 12h14', trimite: 'M12 15V4M8 7.500L12 3.500l4 4M5 12v8h14v-8',
 };
 // piesele ca figurine, cum scrie și chess.com
 export const figurine = t => esc(t).replace(/[KQRBN]/g, p => `<i class="fig">${{ K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞' }[p]}\uFE0E</i>`);
-export const ANTRENOR = '<div class="portret cg-wrap" aria-hidden="true"><piece class="white knight"></piece></div>';
+/** Personajul care vorbește; fața lui spune cum a fost mutarea. */
+export const ANTRENOR = `<div class="portret" data-stare="neutru">${fata('knight')}</div>`;
+export function stareAntrenor(fel, piesa = 'knight') {
+  const el = $('.portret'), s = STARI[fel] || 'neutru', k = piesa + s;
+  if (el.dataset.k === k) return;
+  el.dataset.k = k; el.innerHTML = fata(piesa, s); el.classList.remove('salt'); void el.offsetWidth;
+  if (s !== 'neutru') el.classList.add('salt');
+}
 
 
 // ---------- Ecranul cu tablă pentru puzzle-uri, greșeli și robot ----------
-export function paginaTabla(titlu, clasa, peMutare) {
-  ecran.innerHTML = `<div class="ex ${clasa}"><header class="bara"><h1>${titlu}</h1><div class="info"></div></header>
+export function paginaTabla(titlu, clasa, peMutare, inapoi = '') {
+  ecran.innerHTML = `<div class="ex ${clasa}"><header class="bara">${inapoi ? `<a class="sageata" href="${inapoi}" aria-label="Back">${icon(I.inapoi)}</a>` : ''}<h1>${titlu}</h1><div class="info"></div></header>
     <div class="antrenor">${ANTRENOR}<div class="bula" aria-live="polite"></div></div>
     <div class="zona"><div class="jucator sus"></div><div class="tabla"></div><div class="jucator jos"></div></div>
     <div class="panou"></div><div class="actiuni"></div></div>`;
@@ -132,7 +141,7 @@ export function paginaTabla(titlu, clasa, peMutare) {
       cg.set({ fen, orientation: eu === 'b' ? 'black' : 'white', turnColor: rand, lastMove: ultima ? [ultima.slice(0, 2), ultima.slice(2, 4)] : undefined, check: c.isCheck() ? rand : false,
         movable: { color: liber ? rand : undefined, dests }, drawable: { autoShapes: f } });
     },
-    spune(titlu, text = '', cap = '') { $('.bula').innerHTML = `<div class="titlu">${cap}<b>${esc(titlu)}</b></div>${[text].flat().filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('')}`; },
+    spune(titlu, text = '', fel = '', piesa) { stareAntrenor(fel, piesa); $('.bula').innerHTML = `<div class="titlu">${fel ? semn(fel) : ''}<b>${esc(titlu)}</b></div>${[text].flat().filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('')}`; },
     butoane(h) { $('.actiuni').innerHTML = h; },
   };
 }

@@ -14,11 +14,13 @@ One vanilla-JS codebase ships as a **Chrome extension**, an **iPhone web app** a
 - **Best** shows the stronger move. **Retry** lets you find it yourself and checks your answer.
 - Swipe through the moves, or try any variation on the board.
 - Accuracy, estimated game rating, evaluation graph, skills shown, opening names (3,300+ openings).
-- **Learn** replays your own mistakes with spaced repetition, and accepts any move the engine finds good enough.
-- **Puzzles**: thousands of Lichess puzzles, matched to your puzzle rating and filtered by theme.
-- **Play** against eight bots, from beginner to full Stockfish, then review the game. Bot ratings are rough estimates.
+- **Learn** gives you a 10-minute plan for the day, with a streak. It replays your own mistakes with spaced repetition and accepts any move the engine finds good enough.
+- **Openings**: finds where your games leave theory with a weaker move and drills the answer.
+- **Endgames**: eight basic wins and draws against Stockfish, which tells you when the result slips.
+- **Puzzles**: thousands of Lichess puzzles, matched to your puzzle rating and filtered by theme, plus **Puzzle Rush**.
+- **Play** against eight bots, from beginner to full Stockfish, then review the game. You can also continue from any position in a review. Bot ratings are rough estimates.
 - **Insights**: results, accuracy over time and by phase, your most common mistakes, time use, openings.
-- **Share** a review as an image (iPhone and laptop).
+- **Share** a review as an image, or move your progress between devices with a file (iPhone and laptop).
 
 ## Install
 | Device | How |
@@ -41,8 +43,10 @@ The only network requests read your games and the players' profile pictures from
 | `app/explica.js` | turns engine lines into sentences |
 | `app/jurnal.js` | mistakes to repeat and the numbers behind Insights |
 | `app/antrenament.js` | puzzle choice and rating, how the bots pick a move |
+| `app/deschideri.js`, `app/finaluri.js`, `app/copie.js` | opening slips, endgame positions, progress file |
+| `app/desene.js`, `app/piese.css` | characters, icons, recolored pieces |
 | `app/app.js`, `app/comune.js` | game list and review, parts shared by all screens |
-| `app/exercitii.js`, `app/robot.js`, `app/cifre.js`, `app/poza.js`, `app/sunete.js` | puzzles and practice, bots, Insights, share image, sounds |
+| `app/plan.js`, `app/ecranfinal.js`, `app/exercitii.js`, `app/robot.js`, `app/cifre.js`, `app/poza.js`, `app/sunete.js` | daily plan, endgames, puzzles and practice, bots, Insights, share image, sounds |
 | `extensie/`, `android/`, `web/` | the three shells |
 
 A move is judged by the winning chances it loses, using [chess.com's published cutoffs](https://support.chess.com/en/articles/8572705-how-are-moves-classified-what-is-a-blunder-or-brilliant-etc) (2, 5, 10 and 20%). How an evaluation turns into winning chances depends on rating above about 2000, fitted on 25,737 games from the [Lichess open database](https://database.lichess.org) (`unelte/calibreaza.mjs`). Below that it is one fixed curve, tuned on three chess.com reviews: 38 of the 47 moves marked on their graphs get the same label.

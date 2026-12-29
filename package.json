@@ -1,6 +1,6 @@
 {
   "name": "analiza-sah",
-  "version": "2.2.0",
+  "version": "2.3.0",
   "description": "Analiza partidelor de pe chess.com, local, cu Stockfish 19: extensie Chrome și aplicație Android",
   "type": "module",
   "private": true,

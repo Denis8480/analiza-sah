@@ -5,33 +5,37 @@ import { ceaMaiBuna, explica, linie, peScurt, priceperi } from './explica.js';
 import { dinUci } from './tabla.js';
 import { PUTERI } from './motor.js';
 import { ia, pune, setari } from './baza.js';
-import { $, ANTRENOR, I, analizeazaPartida, carte, culoareaMea, eNegru, ecran, esc, evalueaza, figurine, formaSemn, iaMotoare, icon, puneText, ratinguriDin, reiaMotoare, semn, spune, tineMinte, util } from './comune.js';
-import { paginaInvata, paginaPuzzle } from './exercitii.js';
-import { paginaRobot } from './robot.js';
+import { $, ANTRENOR, I, analizeazaPartida, carte, culoareaMea, eNegru, ecran, esc, evalueaza, figurine, formaSemn, iaMotoare, icon, puneText, ratinguriDin, reiaMotoare, semn, spune, stareAntrenor, tineMinte, util } from './comune.js';
+import { paginaDeschideri, paginaGreseli, paginaPuzzle, paginaRush } from './exercitii.js';
+import { paginaInvata } from './plan.js';
+import { paginaFinal } from './ecranfinal.js';
+import { aduCopia, salveazaCopia } from './copie.js';
+import { joacaDin, paginaRobot } from './robot.js';
 import { paginaCifre } from './cifre.js';
-import { trimitePoza } from './poza.js';
+import { ico, mini } from './desene.js';
+import { drumul, planul } from './plan.js';
+import { PASI, serieAcum, ziua } from './antrenament.js';
+import { trimiteFisier, trimitePoza } from './poza.js';
 import { sunet, sunetMutare } from './sunete.js';
 import * as chesscom from './chesscom.js';
 
 // ---------- Drumuri ----------
 let iesire = null, inapoiInPagina = null;
-const MENIU = {
-  '': ['Games', 'M4 5h16M4 12h16M4 19h10'], puzzle: ['Puzzles', 'M5 8h4a2.500 2.500 0 115 0h5v5a2.500 2.500 0 100 5v2H5z'],
-  invata: ['Learn', 'M2 9l10-5 10 5-10 5zM6 11.500V17c3.500 2.700 8.500 2.700 12 0v-5.500'], robot: ['Play', 'M5 8h14v11H5zM12 8V4M9.500 12.500v1.500M14.500 12.500v1.500'], cifre: ['Insights', 'M5 20v-7M12 20V4M19 20v-11'],
-};
+const MENIU = { '': ['Games', 'jocuri'], puzzle: ['Puzzles', 'puzzle'], invata: ['Learn', 'invata'], robot: ['Play', 'robot'], cifre: ['Insights', 'cifre'] };
+const PARINTE = { greseli: 'invata', deschideri: 'invata', finaluri: 'invata', rush: 'puzzle' };
 const meniu = document.getElementById('meniu');
-meniu.innerHTML = Object.entries(MENIU).map(([k, [t, d]]) => `<a href="#/${k}" data-p="${k}">${icon(d)}<span>${t}</span></a>`).join('');
+meniu.innerHTML = Object.entries(MENIU).map(([k, [t, d]]) => `<a href="#/${k}" data-p="${k}">${ico(d)}<span>${t}</span></a>`).join('');
 async function mergi() {
   iesire?.(); iesire = null; inapoiInPagina = null; ecran.onclick = null;
   const [, unde, arg, mut] = location.hash.split('/');
   scrollTo(0, 0);
-  const activ = unde || '', cuMeniu = !!util() && Object.hasOwn(MENIU, activ);
+  const activ = PARINTE[unde] || unde || '', cuMeniu = !!util() && Object.hasOwn(MENIU, activ);
   meniu.hidden = !cuMeniu; document.body.classList.toggle('cu-meniu', cuMeniu);
   if (cuMeniu) for (const a of meniu.children) { if (a.dataset.p === activ) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
   if (unde === 'joc' && arg) return paginaJoc(decodeURIComponent(arg), +mut || 0);
   if (unde === 'setari' || !util()) return paginaSetari();
   if (unde === 'pgn') return paginaPgn();
-  const p = { puzzle: paginaPuzzle, invata: paginaInvata, robot: paginaRobot, cifre: paginaCifre }[unde];
+  const p = { puzzle: paginaPuzzle, invata: paginaInvata, greseli: paginaGreseli, deschideri: paginaDeschideri, finaluri: paginaFinal, rush: paginaRush, robot: paginaRobot, cifre: paginaCifre }[unde];
   if (p) { iesire = p(arg) || null; return; }
   return paginaLista();
 }
@@ -64,8 +68,26 @@ function paginaSetari() {
       <p class="eroare" role="alert"></p>
       <button class="verde">Save</button>
     </div>
+    ${globalThis.Nativ ? '' : `<div class="card"><h2>Your progress</h2>
+      <p class="stins">${prima ? 'Coming from another device? Load the file you saved there.' : 'Save it to a file and load it on another device. Loading adds to what is here, nothing is deleted.'}</p>
+      <div class="doua-butoane">${prima ? '' : '<button type="button" data-c="salveaza">Save to file</button>'}<button type="button" data-c="incarca">Load file</button></div>
+      <input type="file" accept=".json,application/json" hidden><p class="copie" role="status"></p></div>`}
     <p class="stins">Games and profile pictures come from chess.com, no password needed. The analysis runs only on this device.</p>
   </form>`;
+  const fisier = $('input[type=file]');
+  ecran.onclick = async e => {
+    const c = e.target.closest('[data-c]')?.dataset.c, st = $('.copie');
+    if (c === 'incarca') fisier.click();
+    if (c === 'salveaza') try { await trimiteFisier(await salveazaCopia(util())); st.textContent = 'Saved.'; } catch (x) { if (x.name !== 'AbortError') st.textContent = x.message; }
+  };
+  if (fisier) fisier.onchange = async () => {
+    const f = fisier.files[0], st = $('.copie'); fisier.value = '';
+    if (!f) return;
+    try {
+      const x = await aduCopia(await f.text(), util());
+      if (prima) { location.hash = '#/'; mergi(); } else st.textContent = `Loaded: ${Object.keys(x.date.greseli || {}).length} mistakes, ${Object.keys(x.date.fise || {}).length} games.`;
+    } catch (y) { st.textContent = y.message; }
+  };
   $('form').onsubmit = async e => {
     e.preventDefault();
     const f = e.target, u = f.u.value.trim(), b = $('button', f);
@@ -99,18 +121,36 @@ async function paginaLista() {
   let viu = true; const oprire = new AbortController();
   iesire = () => { viu = false; oprire.abort(); };
   const u = util(), kLista = 'lista:' + u.toLowerCase();
-  ecran.innerHTML = `<div class="pagina"><div class="bara"><h1>${esc(u)}</h1><button data-h="#/pgn">PGN</button><button data-h="#/setari">Settings</button></div>
-    <p class="stare stins" role="status">Looking for new games…</p><div class="partide"></div><button class="mai" hidden>Older games</button></div>`;
+  ecran.innerHTML = `<div class="pagina acasa"><div class="bara"><span class="initiala">${esc(u[0].toUpperCase())}</span><div class="eu-sunt"><h1>${esc(u)}</h1><div class="ratinguri"></div></div>
+      <button class="gol patrata" data-h="#/pgn" aria-label="Review a PGN">${icon(I.plus)}</button><button class="gol patrata" data-h="#/setari" aria-label="Settings">${icon(I.setari)}</button></div>
+    <div class="azi-mic"></div><div class="ultima-zona"></div><p class="stare stins" role="status">Looking for new games…</p><div class="partide"></div><button class="mai" hidden>Older games</button></div>`;
+  chesscom.poza(u).then(p => { if (p && viu) $('.initiala').innerHTML = `<img src="${esc(p)}" alt="" crossorigin="anonymous" onerror="this.remove()">`; });
+  planul().then(p => {
+    if (!viu) return;
+    const serie = serieAcum(p, ziua()), pas = PASI.find(k => p.facut[k] < p.cota[k]), tot = PASI.reduce((n, k) => n + p.cota[k], 0), da = PASI.reduce((n, k) => n + Math.min(p.facut[k], p.cota[k]), 0);
+    $('.azi-mic').innerHTML = `<a href="${pas ? drumul(p, pas) : '#/invata'}">${ico('foc')}<span><b>${pas ? 'Today’s training' : 'Done for today'}</b><i class="progres"><i style="transform:scaleX(${da / tot})"></i></i></span>${serie ? `<strong>${serie}<small>${serie === 1 ? 'day' : 'days'}</small></strong>` : icon(I.inainte)}</a>`;
+  });
   ecran.onclick = e => { const h = e.target.closest('[data-h]')?.dataset.h; if (h) location.hash = h; };
   const stare = $('.stare'), cutie = $('.partide'), mai = $('.mai');
   let toate = [], aratate = 40, ramase = [];
   const arata = () => {
     const precizii = JSON.parse(setari.get('precizii', '{}'));
-    cutie.innerHTML = toate.slice(0, aratate).map(g => {
-      const c = culoareaMea(g) || 'w', eu = c === 'w' ? g.alb : g.negru, el = c === 'w' ? g.negru : g.alb, [k, s, t] = rezultat(eu.rez), p = precizii[g.id];
-      return `<button class="partida" data-h="#/joc/${esc(g.id)}"><span class="rez ${k}" role="img" aria-label="${t}">${s}</span>
-        <span><b>${esc(el.nume)} (${esc(el.rating)})</b><small class="stins">${RITM[g.ritm] || ''} · ${c === 'w' ? 'as White' : 'as Black'} · ${new Date(g.cand * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</small></span>
-        <span class="dreapta">${p ? `<b>${p[c].toFixed(1)}</b><small class="stins">accuracy</small>` : '<small class="stins">Review</small>'}</span></button>`;
+    const parti = g => { const c = culoareaMea(g) || 'w', eu = c === 'w' ? g.alb : g.negru, el = c === 'w' ? g.negru : g.alb; return { c, el, rez: rezultat(eu.rez), p: precizii[g.id]?.[c], tabla: g.fen ? mini(g.fen, c === 'b') : '<span class="mini"></span>' }; };
+    const ritmuri = new Map(); for (const g of toate) if (!ritmuri.has(g.ritm)) ritmuri.set(g.ritm, +(culoareaMea(g) === 'b' ? g.negru : g.alb).rating);
+    $('.ratinguri').innerHTML = [...ritmuri].filter(([k, r]) => RITM[k] && r).slice(0, 3).map(([k, r]) => `<span>${RITM[k]} <b>${r}</b></span>`).join('');
+    const g0 = toate[0];
+    if (g0) {
+      const x = parti(g0), t = { v: 'You beat', i: 'You lost to', r: 'You drew with' }[x.rez[0]];
+      $('.ultima-zona').innerHTML = `<section class="ultima ${x.rez[0]}">${x.tabla}<div><h2>${t} ${esc(x.el.nume)}</h2><p>${RITM[g0.ritm] || ''} as ${x.c === 'w' ? 'White' : 'Black'}${x.p ? `, <b>${x.p.toFixed(1)}</b> accuracy` : ''}</p><button class="verde" data-h="#/joc/${esc(g0.id)}">Review</button></div></section>`;
+    }
+    let zi = '';
+    const azi = ziua(), ieri = ziua(new Date(Date.now() - 864e5));
+    cutie.innerHTML = toate.slice(1, aratate).map(g => {
+      const { c, el, rez: [k, s, t], p, tabla } = parti(g), d = new Date(g.cand * 1000), z = ziua(d);
+      const cap = z === zi ? '' : `<h2>${z === azi ? 'Today' : z === ieri ? 'Yesterday' : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}</h2>`; zi = z;
+      return `${cap}<button class="partida" data-h="#/joc/${esc(g.id)}">${tabla}
+        <span><b>${esc(el.nume)}</b><small class="stins">${esc(el.rating)} · ${RITM[g.ritm] || ''} · ${c === 'w' ? 'White' : 'Black'}</small></span>
+        <span class="dreapta">${p ? `<b>${p.toFixed(1)}</b>` : '<small class="stins">Review</small>'}</span><span class="rez ${k}" role="img" aria-label="${t}">${s}</span></button>`;
     }).join('');
     mai.hidden = !(aratate < toate.length || ramase.length);
   };
@@ -180,7 +220,7 @@ async function paginaJoc(id, laMutarea = 0) {
 
   ecran.innerHTML = `<div class="rev">
     <header class="antet"><button class="gol" data-c="iesi" aria-label="Back">${icon(I.inapoi)}</button><h1>Game Review</h1>
-      <button class="gol" data-c="intoarce" aria-label="Flip board">${icon(I.intoarce)}</button><button class="gol" data-c="setari" aria-label="Settings">${icon(I.setari)}</button></header>
+      <button class="gol" data-c="intoarce" aria-label="Flip board">${icon(I.intoarce)}</button><button class="gol" data-c="setari" aria-label="Settings">${icon(I.setari)}</button><button class="gol joaca" data-c="joaca" aria-label="Play from this position">${icon(I.robot)}</button></header>
     <div class="evalbar"><i></i><span></span></div>
     <div class="antrenor">${ANTRENOR}<div class="bula" aria-live="polite"></div></div>
     <div class="zona"><div class="jucator sus"></div><div class="tabla"></div><div class="jucator jos"></div></div>
@@ -240,6 +280,7 @@ async function paginaJoc(id, laMutarea = 0) {
     else { titlu = n.m.san; text = [S.ramura ? 'Checking this move…' : 'Not analyzed yet…']; }
     el.innerHTML = `${titlu ? `<div class="titlu">${cap}<b>${figurine(titlu.split(' ')[0])} ${esc(titlu.split(' ').slice(1).join(' '))}</b>${scor ? `<span>${scrieScor(scor)}</span>` : ''}</div>` : ''}${text.filter(Boolean).map(t => `<p>${esc(t)}</p>`).join('')}${progres}`;
     el.scrollTop = 0;
+    const felul = S.demo?.tip === 'best' ? 'top' : S.exersez && S.mesaj ? 'gresit' : S.mod === 'joc' && !S.exersez ? n.r?.fel : ''; stareAntrenor(felul);
     el.parentElement.classList.toggle('lung', S.mod === 'joc' && text.filter(Boolean).length > 1);
   }
 
@@ -256,6 +297,7 @@ async function paginaJoc(id, laMutarea = 0) {
         + (S.ramura ? mare('partida', 'Back to game') : S.i >= N ? mare('sumar', 'Summary') : mare('inainte', 'Next'));
     }
     $('.actiuni').innerHTML = h;
+    $('.joaca').disabled = new Chess(n.fen).isGameOver();
   }
 
   // ---------- Rezumatul ----------
@@ -412,6 +454,7 @@ async function paginaJoc(id, laMutarea = 0) {
   const comenzi = {
     iesi: () => { if (S.mod === 'joc') comenzi.sumar(); else location.hash = '#/'; },
     setari: () => { location.hash = '#/setari'; },
+    joaca: () => { const { fen } = lista()[S.i]; joacaDin(fen, eu || fen.split(' ')[1]); },
     intoarce: () => { S.intors = !S.intors; arata(); },
     skills: b => { S.skills = S.skills === b.dataset.cul ? null : b.dataset.cul; sumar(); },
     trimite: () => trimitePoza(g, noduri, rezumat(noduri, ratinguri), eu, S.poze).catch(e => { if (e.name !== 'AbortError') { $('.bula').innerHTML = `<p>${spune(e)}</p>`; } }),
